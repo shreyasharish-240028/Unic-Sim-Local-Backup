@@ -2,7 +2,6 @@
 
 import { useState, useMemo, useEffect } from 'react';
 import axios from 'axios';
-import countryList from 'react-select-country-list';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 
@@ -42,33 +41,36 @@ export default function SurveyPage() {
 
   const [submitted, setSubmitted] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const options = useMemo(() => countryList().getData(), []);
+
 
   useEffect(() => {
-
-    const token = localStorage.getItem('jwt');
-    if (!token) {
-        router.push('/login'); // Redirect to login if not authenticated
-    } else {
-      setIsLoggedIn(true);
-    }
-  }, [router])
+    const checkLogin = async () => {
+      try {
+        const serverURL = process.env.NEXT_PUBLIC_SERVER_URL;
+        await axios.get(`${serverURL}/api/check-session`, {
+          withCredentials: true,
+        });
+        setIsLoggedIn(true);
+      } catch {
+        router.push('/login');
+      }
+    };
+    checkLogin();
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitted(false);
 
     try {
-      const token = localStorage.getItem('jwt');
-      if (!token) {
-        alert('You must be logged in to submit the survey');
-        router.push('/login'); // Redirect to login if not authenticated
-        return;
-      }
-      await axios.post('http://127.0.0.1:5000/api/survey', form
-        , {
+      const serverUrl = process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:5001/api';
+      const response = await axios.post(`${serverUrl}/survey`,
+        form,
+        {
+          withCredentials: true,
           headers: {
-            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
           },
         }
       );
@@ -76,7 +78,6 @@ export default function SurveyPage() {
     } catch (err) {
       if (axios.isAxiosError(err) && err.response?.status === 401) {
         alert('Session expired. Please log in again.');
-        localStorage.removeItem('jwt'); // Clear token
         router.push('/login'); // Redirect to login
       } else {
         alert('Error submitting survey: ' + (err as Error).message);
