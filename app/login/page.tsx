@@ -14,13 +14,17 @@ export default function Login() {
     setMessage('');
 
     try {
-      const res = await axios.post('http://127.0.0.1:5000/api/login', form);
-      const { token, user_id } = res.data;
-
-      // Store token for authenticated requests
-      localStorage.setItem('jwt', token);
-      setMessage(`Logged in as user ${user_id}`);
-      console.log(`User ID: ${user_id}`);
+      const serverUrl = process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:5001/api';
+      const response = await axios.post(`${serverUrl}/api/login`,
+        form,
+        { withCredentials: true, 
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json'
+        }
+      });
+      const msg = response.data.message || 'Login successful';
+      setMessage(msg);
 
       // Redirect
       router.push('/survey'); 
