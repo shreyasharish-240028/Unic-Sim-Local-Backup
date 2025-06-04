@@ -1,4 +1,4 @@
-from flask import Flask, request, jsonify
+from flask import Flask, request, jsonify, make_response
 from flask_cors import CORS
 from auth_utils import token_required
 from dotenv import load_dotenv
@@ -27,9 +27,10 @@ CORS(app,
 def index():
     return "Flask Auth API Connected"
 
-@app.route('/api/test', methods=['GET'])
-def test():
-    return jsonify({"message": "API is working!"}), 200
+@app.route('/api/check-session', methods=['GET', 'OPTIONS'])
+@token_required
+def check_session():
+    return jsonify(message="Session valid"), 200
 
 @app.route('/api/signup', methods=['POST', 'OPTIONS'])
 def signup():
@@ -43,12 +44,27 @@ def signup():
 @app.route('/api/login', methods=['POST', 'OPTIONS'])
 def login():
     if request.method == 'OPTIONS':
-        return '', 200
+        return '', 200  
     data = request.json
     from wordpress_api import wp_login
     response, status = wp_login(data.get('username'), data.get('password'))
-    print("Login response:", response)  
-    return jsonify(response), status
+
+    token = response.get('token')
+    if not token:
+        return jsonify({"error": "Login failed"}), status
+    
+    user_id = response.get('data',{}).get('user',{}).get('id')
+
+    resp = make_response(jsonify({'message': 'Login successful', 'user_id': user_id}))
+    resp.set_cookie(
+        'access_token',
+        value=token,
+        httponly=True,
+        secure=False,  # Set to True after switching to  HTTPS
+        samesite='Lax',  # Adjust as needed
+        max_age=3600  # 1 hour
+    )
+    return resp, status
 
 @app.route('/api/forgot-password', methods=['POST', 'OPTIONS'])
 def reset_password():
@@ -64,7 +80,7 @@ def reset_password():
 def submit_survey():
     data = request.json
     print("Survey received:", data) 
-    #print("Survey from user ID:", request.user['data']['user']['id'])
+    print("Survey from user ID:", request.user['data']['user']['id'])
     user_id = request.user.get('user', {}).get('id') 
     survey = Survey(
         user_id=user_id,
@@ -94,4 +110,4 @@ def submit_selections():
     return jsonify({"status": "success", "received": selections})
 
 if __name__ == '__main__':
-    app.run(port=5000, debug=True)
+    app.run(host='localhost',port=5001)
