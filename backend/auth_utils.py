@@ -3,6 +3,7 @@ from jwt import ExpiredSignatureError, InvalidTokenError
 from functools import wraps
 from flask import request, jsonify
 from config import Config 
+from flask import g
 
 def token_required(f):
     @wraps(f)
@@ -12,7 +13,7 @@ def token_required(f):
             return jsonify({'message': 'Token is missing'}), 401
         try:
             data = jwt.decode(token, Config.JWT_SECRET_KEY, algorithms=[Config.JWT_ALGORITHM])
-            request.user = data['data']
+            g.user = data['data']
         except jwt.ExpiredSignatureError:
             return jsonify({'message': 'Token has expired'}), 401
         except jwt.InvalidTokenError:
