@@ -15,7 +15,7 @@ export default function Login() {
 
     try {
       const serverUrl = process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:5001/api';
-      const response = await axios.post(`${serverUrl}/api/login`,
+      const response = await axios.post(`${serverUrl}/login`,
         form,
         { withCredentials: true, 
           headers: {
