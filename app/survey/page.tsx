@@ -5,7 +5,9 @@ import axios from 'axios';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 
-const CountrySelect = dynamic(() => import('../components/country-select'), {
+const serverUrl = process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:5001/api';
+
+const CountrySelect = dynamic(() => import('../components/CountrySelect'), {
   ssr: false,
 });
 
@@ -47,7 +49,7 @@ export default function SurveyPage() {
     const checkLogin = async () => {
       try {
         const serverURL = process.env.NEXT_PUBLIC_SERVER_URL;
-        await axios.get(`${serverURL}/api/check-session`, {
+        await axios.get(`${serverURL}/check-session`, {
           withCredentials: true,
         });
         setIsLoggedIn(true);
@@ -63,7 +65,7 @@ export default function SurveyPage() {
     setSubmitted(false);
 
     try {
-      const serverUrl = process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:5001/api';
+
       const response = await axios.post(`${serverUrl}/survey`,
         form,
         {
