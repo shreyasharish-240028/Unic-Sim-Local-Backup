@@ -8,7 +8,8 @@ export default function Home() {
         <Link className="text-blue-500 underline" href="/signup">Sign Up</Link> |{" "}
         <Link className="text-green-500 underline" href="/login">Login</Link> |{" "}
         <Link className="text-red-500 underline" href="/survey">Survey</Link> |{" "}
-        <Link className="text-orange-500 underline" href="/risk-aversion">Risk Aversion</Link>
+        <Link className="text-orange-500 underline" href="/risk-aversion">Risk Aversion</Link> |{" "}
+        <Link className="text-indigo-700 underline" href="/video-quiz1">Tutorial</Link>
       </p>
     </main>
   );
