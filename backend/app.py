@@ -3,9 +3,8 @@ from flask_cors import CORS
 from auth_utils import token_required
 from dotenv import load_dotenv
 from config import Config
-from flask_sqlalchemy import SQLAlchemy
 from extensions import db
-from models import Survey, RiskAversion
+from models import Survey, RiskAversion, CognitiveReflection, OCTQuestion, OverConfidenceCT, OverConfidenceScore, QuizCompletion
 from flask import g
 import random
 from constants.lottery_table import lottery_table
@@ -51,7 +50,7 @@ def login():
         return '', 200  
     data = request.json
     from wordpress_api import wp_login
-    response, status = wp_login(data.get('username'), data.get('password'))
+    response, status = wp_login(data.get('email'), data.get('password'))
 
     token = response.get('token')
     if not token:
@@ -110,6 +109,10 @@ def submit_selections():
     selections = data.get('selections')
     user_id = g.user.get('user', {}).get('id') 
 
+    existing_completion = QuizCompletion.query.filter_by(user_id=user_id, quiz_name='risk-aversion').first()
+    if existing_completion:
+        return jsonify({"error": "You have already submitted this quiz."}), 409
+
     if not selections or len(selections) != 10:
         return jsonify({"error": "Exactly 10 selections are required"}), 400
     
@@ -122,7 +125,7 @@ def submit_selections():
         switching_point = None  
 
     # Randomly select a row (1-10)
-    selected_row = random.randint(1, 10)
+    selected_row = random.randint(1, 10) 
     selected_choice = selections[selected_row - 1]  # A or B
 
     # Get lottery settings
@@ -165,35 +168,176 @@ def submit_selections():
         "simulated_payment": simulated_payment  
     }), 200
 
-@app.route('/api/crt-quiz-status', methods=['GET'])
-def quiz_status():
-    completed = request.cookies.get('quiz_completed')
-    return jsonify({'completed': completed == 'true'})
+@app.route('/api/quiz-status/<quiz_name>', methods=['GET'])
+@token_required
+def check_quiz_completion(quiz_name):
+    user_id = g.user.get('user', {}).get('id')
+
+    completed = QuizCompletion.query.filter_by(user_id=user_id, quiz_name=quiz_name).first()
+    return jsonify({'completed': completed is not None}), 200
+
+
+@app.route('/api/crt-questions', methods=['GET'])
+def get_crt_questions():
+    questions = [
+        "A bat and a ball cost $1.10 in total. The bat costs $1.00 more than the ball. How much does the ball cost?",
+        "If it takes 5 machines 5 minutes to make 5 widgets, how long would it take 100 machines to make 100 widgets?",
+        "In a lake, a patch of lily pads doubles in size every day. If it takes 48 days to cover the lake, how long to cover half the lake?"
+    ]
+    options = [
+        ["1 cent", "5 cents", "9 cents", "10 cents"],
+        ["5 minutes", "20 minutes", "100 minutes", "500 minutes"],
+        ["12 days", "24 days", "36 days", "47 days"]
+    ]
+
+    return jsonify({
+        "questions": questions,
+        "options": options
+    }), 200
+
 
 @app.route('/api/crt', methods=['POST'])
 @token_required
 def submit_crt():
     data = request.get_json()
-
-
     user_id = g.user.get('user', {}).get('id')  
 
-    if not data or 'crt_answers' not in data:
+    if not data or 'answers' not in data:
         return jsonify({"error": "No CRT answers provided"}), 400
-
-    crt_answers = data['crt_answers']
-
-    # TODO: Save crt_answers and user_id to database
     
+    # Check if user already completed this quiz
+    existing_completion = QuizCompletion.query.filter_by(user_id=user_id, quiz_name='crt').first()
+    if existing_completion:
+        return jsonify({"error": "You have already submitted this quiz."}), 409
+
+    answers = [a.strip().lower() for a in data['answers']]
+    correct_answers = ["5 cents", "5 minutes", "47 days"]
+    correct_count = sum(1 for i, ans in enumerate(answers) if ans == correct_answers[i])
+
+    crt_entry = CognitiveReflection(
+        user_id=user_id,
+        question_1=answers[0],
+        question_2=answers[1],
+        question_3=answers[2],
+        total_correct=correct_count
+    )
+    db.session.add(crt_entry)
+
+    # Record quiz completion for locking users out
+    completion_entry = QuizCompletion(
+        user_id=user_id,
+        quiz_name='crt'
+    )
+    db.session.add(completion_entry)
+
+    db.session.commit()
 
     response = jsonify({
         "status": "success",
         "user_id": user_id,
-        "crt_answers": crt_answers
+        "crt_answers": answers,
+        "correct_count": correct_count
     })
-    response.set_cookie('quiz_completed', 'true', httponly=True, max_age=60 * 60 * 24 * 365)
     
     return response, 200
+
+@app.route('/api/oct_questions', methods=['GET'])
+def get_oct_questions():
+    questions = OCTQuestion.query.all()
+    if not questions:
+        return jsonify({"error": "No OCT questions found"}), 404
+
+    question_list = [{"id": q.id, "question": q.question,} for q in questions]
+    return jsonify(question_list), 200
+
+
+@app.route('/api/overconfidence-ct', methods=['POST'])
+@token_required
+def submit_overconfidence_ct():
+    data = request.get_json()
+    user_id = g.user.get('user', {}).get('id')
+
+    if not data or 'answers' not in data:
+        return jsonify({"error": "No responses provided"}), 400
+    
+    existing_completion = QuizCompletion.query.filter_by(user_id=user_id, quiz_name='oct').first()
+    if existing_completion:
+        return jsonify({"error": "You have already submitted this quiz."}), 409
+    
+    answers = data['answers']
+
+    latest_attempt = db.session.query(
+        db.func.max(OverConfidenceCT.attempt)
+    ).filter_by(user_id=user_id).scalar() or 0
+    
+    new_attempt = latest_attempt + 1
+
+    submissions = []
+    for ans in answers:
+               
+        question_id = ans.get('question_id')
+        lower_bound = ans.get('lower_bound')
+        upper_bound = ans.get('upper_bound')
+
+
+        if None in (question_id, lower_bound, upper_bound):
+            continue
+
+        question = db.session.get(OCTQuestion, question_id)
+        if not question:
+            continue
+
+        true_value = float(question.answer)
+        lower_bound = float(lower_bound)
+        upper_bound = float(upper_bound) 
+        contains_answer = lower_bound <= true_value <= upper_bound
+
+        response = OverConfidenceCT(
+            user_id=user_id,
+            question_id=question_id,
+            lower_bound=lower_bound,
+            upper_bound=upper_bound,
+            contains_answer=contains_answer,
+            attempt=new_attempt
+        )
+        db.session.add(response)
+        submissions.append(response)
+
+    total_questions = len(submissions)
+    num_correct = sum(1 for r in submissions if r.contains_answer)
+    proportion_correct = num_correct / total_questions if total_questions > 0 else 0
+    overconfidence_score = 1 - (proportion_correct / 0.9)
+
+    score_entry = OverConfidenceScore(
+        user_id=user_id,
+        total_questions=total_questions,
+        num_correct= num_correct,
+        proportion_correct=proportion_correct,
+        overconfidence_score=overconfidence_score
+    )
+    db.session.add(score_entry)
+    db.session.commit()
+
+    
+
+    response = jsonify({
+    "message": "Overconfidence responses submitted successfully",
+    "result": [
+        {
+            "question_id": r.question_id,
+            "contains_answer": r.contains_answer,
+        } for r in submissions
+    ],
+    "summary": {
+        "total_questions": total_questions,
+        "total_correct": num_correct,
+        "proportion_correct": round(proportion_correct, 2),
+        "overconfidence_score": round(overconfidence_score, 3)
+    }
+    })
+    return response, 200
+
+    
 
 if __name__ == '__main__':
     app.run(host='localhost',port=5001, debug=True)  
