@@ -1,0 +1,188 @@
+"use client";
+
+import { useEffect, useState, useRef } from "react";
+import { useRouter } from "next/navigation";
+import Video from "next-video";
+import vid1 from "@/videos/vid1.mp4";
+import { parse } from "subtitle";
+import { sleep } from "next-video/dist/utils/utils.js";
+
+type SubtitleLine = {
+    start: number;
+    end: number;
+    text: string;
+}
+
+//TRANSCRIPT
+//const Transcript =[
+    //"This is a sample subtitle.",
+    //"This is another sample subtitle.",
+    //"This is yet ANOTHER sample subtitle."
+//];
+
+export default function VidQuiz(){
+    const router = useRouter();
+    const [transcript, setTranscript] = useState<SubtitleLine[]>([]);
+    const[currentTime, setCurrentTime] = useState<number>(0);
+    const videoRef = useRef<HTMLVideoElement | null>(null);
+
+    const [showQuestion, setShowQuestion] = useState(false);
+    const [selectedAnswer, setSelectedAnswer] = useState<string | null>(null);
+    const [isCorrect, setIsCorrect] = useState<boolean | null>(null);
+    const [canContinue, setCanContinue] = useState(false);
+
+
+    const mcqOptions = [
+        { value: "a", label: "A"},
+        { value: "b", label: "B"},
+        { value: "c", label: "C"},
+        { value: "d", label: "D"},
+    ];
+
+    const handleVideoEnd = () => setShowQuestion(true);
+
+    const handleSubmit = async () => {
+        if (!selectedAnswer) return;
+        const res = await fetch ("/api/verify-answer",{
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({
+                questionId: "vid5-q1",
+                answer: selectedAnswer,
+            }),
+        });
+
+        const data = await res.json();
+        setIsCorrect(data.correct);
+        setCanContinue(data.correct);
+    };
+
+    const handleNext = () =>
+        router.push("/video-quiz6");
+
+    
+    
+    useEffect(() => {
+        async function fetchTranscript() {
+            const res = await fetch("/transcripts/vid1.srt");
+            const srt = await res.text();
+            const parsed = parse(srt);
+            const cues = (parsed as any[])
+                .filter((item) => item.type === "cue")
+                .map((item) => ({
+                    start: item.data.start / 1000,
+                    end: item.data.end / 1000,
+                    text: item.data.text.replace(/<[^>]+>/g, "")
+                })) as SubtitleLine[];
+            setTranscript(cues);
+        }
+        fetchTranscript();
+    }, []);
+    useEffect(() => {
+        const video = videoRef.current;
+        if (!video) return;
+        const handleTimeUpdate = () => {
+            setCurrentTime(video.currentTime);
+        };
+        
+        video.addEventListener("timeupdate", handleTimeUpdate)
+        return () => {
+            video.removeEventListener("timeupdate", handleTimeUpdate);
+        };
+    }, []);
+
+    //const handleTimeUpdate = () => {
+        //const currentTime = videoRef.current?.currentTime || 0;
+        //const currentIndex = transcript.findIndex(
+            //(line) => currentTime >= line.start && currentTime <= line.end
+        //);
+        //if (currentIndex !== -1 && currentIndex !== activeIndex) {
+            //setActiveIndex(currentIndex);
+        //}
+    //};
+    return(
+        <div className = "flex flex-col lg:flex-row max-w-7xl mx-auto p-4 space-y-6 lg:space-y-0 lg:space-x-6 lg:h-[500px]">
+            
+            <div className="lg:w-2/3 w-full h-full flex flex-col">
+                <h2 className="text-2xl font-semibold mb-4 text-left">
+                    Welcome to FlexTech
+                </h2>
+                <div className="flex-1">
+                    <Video src={vid1} onEnded ={handleVideoEnd} className="w-full h-full"/>
+                </div>
+            </div>
+
+            <div className="lg:w-1/3 w-full bg-gray-100 rounded-xl p-4 overflow-y-auto h-full">
+                <h2 className="text-xl font-semibold mb-3">
+                    Transcript
+                </h2>
+                <div className="space-y-2 text-sm">
+                    {transcript.map((line, index) => (
+                        <p
+                            key = {index}
+                            className={`text-sm ${
+                                currentTime >= line.start && currentTime <= line.end
+                                    ? "bg-blue-100 font-semibold text-blue-800"
+                                    : ""
+                            }`}
+                        >
+                            {line.text}
+                        </p>
+                    ))}
+                </div>
+            </div>
+
+            {showQuestion &&(
+                <div className ="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50">
+                    <div className ="bg-white rounded-xl p-6 max-w-md w-full shadow-lg">
+                        <h3 className ="text-lg font-semibold mb-4">Question:</h3>
+                        <p className ="mb-4">What is your goal in this experiment?</p>
+
+                        <div className ="space-y-2 mb-4">
+                            {mcqOptions.map(({value, label}) => (
+                                <label className ="block" key = {value}>
+                                    <input
+                                        type = "radio"
+                                        name = "question"
+                                        value = {value}
+                                        onChange={(e) => setSelectedAnswer(e.target.value)}
+                                        className = "mr-2"
+                                        checked ={selectedAnswer === value}
+                                    />
+                                    {label}
+                                </label>))
+                            }
+                        </div>
+                        {/*ERROR MESSAGE*/}
+                        {isCorrect === false && (
+                            <p className="text-red-600 mb-2">
+                                Incorrect Answer. Please Try Again! Remember .......
+                            </p>
+                        )}
+                        {/*BUTTON*/}
+                        <div className="flex justify-end space-x-3">
+                            <button
+                                onClick={handleSubmit}
+                                className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
+                            >
+                                Submit
+                            </button>
+
+                            <button
+                                onClick={handleNext}
+                                disabled ={!canContinue}
+                                className={`px-4 py-2 rounded ${
+                                    canContinue
+                                        ? "bg-green-600 text-white hover:bg-green-700"
+                                        : "bg-gray-300 text-gray-500 cursor-not-allowed"
+                                }`}
+                            >
+                                Next Video
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+}
