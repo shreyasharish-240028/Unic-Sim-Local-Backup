@@ -13,12 +13,6 @@ type SubtitleLine = {
     text: string;
 }
 
-//TRANSCRIPT
-//const Transcript =[
-    //"This is a sample subtitle.",
-    //"This is another sample subtitle.",
-    //"This is yet ANOTHER sample subtitle."
-//];
 
 export default function VidQuiz(){
     const router = useRouter();
@@ -66,40 +60,32 @@ export default function VidQuiz(){
         async function fetchTranscript() {
             const res = await fetch("/transcripts/vid1.srt");
             const srt = await res.text();
+
             const parsed = parse(srt);
             const cues = (parsed as any[])
                 .filter((item) => item.type === "cue")
                 .map((item) => ({
                     start: item.data.start / 1000,
                     end: item.data.end / 1000,
-                    text: item.data.text.replace(/<[^>]+>/g, "")
+                    text: item.data.text.replace(/<[^>]+>/g, ""),
                 })) as SubtitleLine[];
             setTranscript(cues);
         }
         fetchTranscript();
     }, []);
+
     useEffect(() => {
         const video = videoRef.current;
         if (!video) return;
         const handleTimeUpdate = () => {
             setCurrentTime(video.currentTime);
         };
-        
         video.addEventListener("timeupdate", handleTimeUpdate)
         return () => {
             video.removeEventListener("timeupdate", handleTimeUpdate);
         };
     }, []);
 
-    //const handleTimeUpdate = () => {
-        //const currentTime = videoRef.current?.currentTime || 0;
-        //const currentIndex = transcript.findIndex(
-            //(line) => currentTime >= line.start && currentTime <= line.end
-        //);
-        //if (currentIndex !== -1 && currentIndex !== activeIndex) {
-            //setActiveIndex(currentIndex);
-        //}
-    //};
     return(
         <div className = "flex flex-col lg:flex-row max-w-7xl mx-auto p-4 space-y-6 lg:space-y-0 lg:space-x-6 lg:h-[500px]">
             

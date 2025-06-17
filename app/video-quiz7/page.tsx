@@ -4,7 +4,7 @@ import { useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Video from "next-video";
 import vid1 from "@/videos/vid1.mp4";
-import { parse } from "subtitle";
+import { parseSRT } from "subtitle";
 import { sleep } from "next-video/dist/utils/utils.js";
 
 type SubtitleLine = {
@@ -66,7 +66,11 @@ export default function VidQuiz(){
         async function fetchTranscript() {
             const res = await fetch("/transcripts/vid1.srt");
             const srt = await res.text();
-            const parsed = parse(srt);
+            const parsed = parseSRT(srt) as any[];
+            if (!Array.isArray(parsed)){
+                console.error("Parsed subtitle is not an array:", parsed);
+                return;
+            }
             const cues = (parsed as any[])
                 .filter((item) => item.type === "cue")
                 .map((item) => ({
