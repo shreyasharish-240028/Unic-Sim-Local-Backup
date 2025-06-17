@@ -31,7 +31,7 @@ export default function VidQuiz(){
     const [isCorrect, setIsCorrect] = useState<boolean | null>(null);
     const [canContinue, setCanContinue] = useState(false);
 
-    const correctAnswer = "c";  //SETTING THE MCQ ANSWER
+
     const mcqOptions = [
         { value: "a", label: "A"},
         { value: "b", label: "B"},
@@ -39,21 +39,28 @@ export default function VidQuiz(){
         { value: "d", label: "D"},
     ];
 
-    const handleVideoEnd = () => {
-        setShowQuestion(true);
+    const handleVideoEnd = () => setShowQuestion(true);
+
+    const handleSubmit = async () => {
+        if (!selectedAnswer) return;
+        const res = await fetch ("/api/verify-answer",{
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({
+                questionId: "vid1-q1",
+                answer: selectedAnswer,
+            }),
+        });
+
+        const data = await res.json();
+        setIsCorrect(data.correct);
+        setCanContinue(data.correct);
     };
-    const handleSubmit = () => {
-        if (selectedAnswer === correctAnswer){
-            setIsCorrect(true);
-            setCanContinue(true);
-        }
-        else{
-            setIsCorrect(false);
-            setCanContinue(false);
-        }
-    };
+
     const handleNext = () =>
         router.push("/video-quiz2");
+
+    
     
     useEffect(() => {
         async function fetchTranscript() {
