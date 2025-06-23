@@ -4,21 +4,25 @@ from auth_utils import token_required
 from dotenv import load_dotenv
 from config import Config
 from extensions import db
-from models import Survey, RiskAversion, CognitiveReflection, OCTQuestion, OverConfidenceCT, OverConfidenceScore, QuizCompletion
+from models import Survey, RiskAversion, CognitiveReflection, OCTQuestion, OverConfidenceCT, QuizCompletion
 from flask import g
 import random
 from constants.lottery_table import lottery_table
+from routes.sandbox import sandbox_bp
+from routes.experiment import experiment_bp
 
 load_dotenv()
 
 app = Flask(__name__)
 app.config.from_object(Config)
+app.register_blueprint(sandbox_bp)
+app.register_blueprint(experiment_bp)
 db.init_app(app)
 
 
 CORS(app, 
      resources={r"/*": {
-         "origins": "*",
+         "origins": ["http://localhost:3000", "http://127.0.0.1:3000"],
          "methods": ["GET", "POST", "OPTIONS"],
          "allow_headers": ["Content-Type", "Authorization", "Accept"],
          "expose_headers": ["Content-Type", "Authorization"],
@@ -266,12 +270,6 @@ def submit_overconfidence_ct():
     
     answers = data['answers']
 
-    latest_attempt = db.session.query(
-        db.func.max(OverConfidenceCT.attempt)
-    ).filter_by(user_id=user_id).scalar() or 0
-    
-    new_attempt = latest_attempt + 1
-
     submissions = []
     for ans in answers:
                
@@ -297,47 +295,20 @@ def submit_overconfidence_ct():
             question_id=question_id,
             lower_bound=lower_bound,
             upper_bound=upper_bound,
-            contains_answer=contains_answer,
-            attempt=new_attempt
+            contains_answer=contains_answer
         )
         db.session.add(response)
         submissions.append(response)
 
-    total_questions = len(submissions)
-    num_correct = sum(1 for r in submissions if r.contains_answer)
-    proportion_correct = num_correct / total_questions if total_questions > 0 else 0
-    overconfidence_score = 1 - (proportion_correct / 0.9)
-
-    score_entry = OverConfidenceScore(
-        user_id=user_id,
-        total_questions=total_questions,
-        num_correct= num_correct,
-        proportion_correct=proportion_correct,
-        overconfidence_score=overconfidence_score
-    )
-    db.session.add(score_entry)
+    completion = QuizCompletion(user_id=user_id, quiz_name='oct')
+    db.session.add(completion)
     db.session.commit()
-
-    
 
     response = jsonify({
     "message": "Overconfidence responses submitted successfully",
-    "result": [
-        {
-            "question_id": r.question_id,
-            "contains_answer": r.contains_answer,
-        } for r in submissions
-    ],
-    "summary": {
-        "total_questions": total_questions,
-        "total_correct": num_correct,
-        "proportion_correct": round(proportion_correct, 2),
-        "overconfidence_score": round(overconfidence_score, 3)
-    }
     })
     return response, 200
 
-    
 
 if __name__ == '__main__':
     app.run(host='localhost',port=5001, debug=True)  
