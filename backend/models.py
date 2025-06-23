@@ -44,4 +44,199 @@ class RiskAversion(db.Model):
     simulated_payment = db.Column(db.Float, nullable=False)
     submitted_at = db.Column(db.DateTime, default=datetime.utcnow)
 
+class CognitiveReflection(db.Model):
+    __tablename__ = 'cognitive_reflection'
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, nullable=False)
+
+    question_1 = db.Column(db.String, nullable=False)
+    question_2 = db.Column(db.String, nullable=False)
+    question_3 = db.Column(db.String, nullable=False)
+    total_correct = db.Column(db.String, nullable=False)
+
+    submitted_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+class QuizCompletion(db.Model):
+    __tablename__ = 'quiz_completion'
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, nullable=False)
+    quiz_name = db.Column(db.String, nullable=False)
+    completed_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+
+class OCTQuestion(db.Model):
+    __tablename__ = 'oct_questions'
+    id = db.Column(db.Integer, primary_key=True)
+    question = db.Column(db.Text, nullable=False)
+    answer = db.Column(db.Numeric, nullable=False)
+
+class OverConfidenceCT(db.Model):
+    __tablename__ = 'overconfidence_ct'
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, nullable=False)
+
+    question_id = db.Column(db.Integer, db.ForeignKey('oct_questions.id'),nullable=False)
+    lower_bound = db.Column(db.Numeric, nullable=False)
+    upper_bound = db.Column(db.Numeric, nullable=False)
+    contains_answer = db.Column(db.Boolean, nullable=False)
+    attempt = db.Column(db.Integer, nullable=False, default=1)
+
+    submitted_at = db.Column(db.DateTime, default=datetime.utcnow)
+    question = db.relationship("OCTQuestion", backref="responses")
+
+class EquityPlan(db.Model):
+    __tablename__ = 'equity_plan'
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, nullable=False)
+    percentage = db.Column(db.Integer, nullable=False)
+    tokens = db.Column(db.Integer, nullable=False)
+    submitted_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+class SandboxSignal(db.Model):
+    __tablename__ = 'sandbox_signals'
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, nullable=False)
+    round = db.Column(db.Integer, nullable=False)
+    market = db.Column(db.String(50), nullable=False)
+    signal_type = db.Column(db.String(20), nullable=False)  # 'price', 'quality', 'demand'
+    signal_low = db.Column(db.Float, nullable=False)
+    signal_high = db.Column(db.Float, nullable=False)
+    cost = db.Column(db.Integer, nullable=False, default=1)
+    timestamp = db.Column(db.DateTime, nullable=False)
+
+
+class SandboxLaunch(db.Model):
+    __tablename__ = 'sandbox_launch'
+    __table_args__ = (
+        db.UniqueConstraint('user_id', 'round', name='unique_user_round_launch'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, nullable=False)  
+    round = db.Column(db.Integer, nullable=False)
+    market = db.Column(db.String(50), nullable=False)
+    price = db.Column(db.Float, nullable=False)
+    quality = db.Column(db.Float, nullable=False)
+    revenue = db.Column(db.Float, nullable=False)
+    cost = db.Column(db.Float, nullable=False)
+    profit = db.Column(db.Float, nullable=False)
+    market_share = db.Column(db.Float, nullable=False)
+    timestamp = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+
+class SandboxHistory(db.Model):
+    __tablename__ = 'sandbox_history'
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, nullable=False)
+    round = db.Column(db.Integer, nullable=False)
+    action_type = db.Column(db.String(20), nullable=False)  # 'signal_purchase', 'product_launch'
+    market = db.Column(db.String(50), nullable=True)  # nullable for some actions
+    signal_type = db.Column(db.String(20), nullable=True)  # nullable for launch actions
+    signal_low = db.Column(db.Float, nullable=True)
+    signal_high = db.Column(db.Float, nullable=True)
+    price = db.Column(db.Float, nullable=True)  # nullable for signal actions
+    quality = db.Column(db.Float, nullable=True)  # nullable for signal actions
+    revenue = db.Column(db.Float, nullable=True)
+    cost = db.Column(db.Float, nullable=True)
+    profit = db.Column(db.Float, nullable=True)
+    market_share = db.Column(db.Float, nullable=True)
+    tokens_spent = db.Column(db.Integer, nullable=False, default=0)
+    timestamp = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+class ComprehensionReinforcementQuestion(db.Model):
+    __tablename__ = 'comprehension_reinforcement_question'
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, nullable=False)
+    answer = db.Column(db.String(100), nullable=False)
+    submitted_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+class SandBoxSubscriptionTokens(db.Model):
+    __tablename__ = 'sandbox_subscription_tokens'
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, nullable=False)
+    subscription_tokens = db.Column(db.Integer, nullable=False)
+    submitted_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+# Experiment-specific tables
+class ExperimentSignal(db.Model):
+    __tablename__ = 'experiment_signals'
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, nullable=False)
+    round = db.Column(db.Integer, nullable=False)
+    market = db.Column(db.String(50), nullable=False)
+    signal_type = db.Column(db.String(20), nullable=False)  # 'price', 'quality', 'demand'
+    signal_low = db.Column(db.Float, nullable=False)
+    signal_high = db.Column(db.Float, nullable=False)
+    cost = db.Column(db.Integer, nullable=False, default=1)
+    timestamp = db.Column(db.DateTime, nullable=False)
+
+
+class ExperimentLaunch(db.Model):
+    __tablename__ = 'experiment_launch'
+    __table_args__ = (
+        db.UniqueConstraint('user_id', 'round', name='unique_experiment_user_round_launch'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, nullable=False)  
+    round = db.Column(db.Integer, nullable=False)
+    market = db.Column(db.String(50), nullable=False)
+    price = db.Column(db.Float, nullable=False)
+    quality = db.Column(db.Float, nullable=False)
+    revenue = db.Column(db.Float, nullable=False)
+    cost = db.Column(db.Float, nullable=False)
+    profit = db.Column(db.Float, nullable=False)
+    market_share = db.Column(db.Float, nullable=False)
+    timestamp = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+
+class ExperimentHistory(db.Model):
+    __tablename__ = 'experiment_history'
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, nullable=False)
+    round = db.Column(db.Integer, nullable=False)
+    action_type = db.Column(db.String(20), nullable=False)  # 'signal_purchase', 'product_launch'
+    market = db.Column(db.String(50), nullable=True)  # nullable for some actions
+    signal_type = db.Column(db.String(20), nullable=True)  # nullable for launch actions
+    signal_low = db.Column(db.Float, nullable=True)
+    signal_high = db.Column(db.Float, nullable=True)
+    price = db.Column(db.Float, nullable=True)  # nullable for signal actions
+    quality = db.Column(db.Float, nullable=True)  # nullable for signal actions
+    revenue = db.Column(db.Float, nullable=True)
+    cost = db.Column(db.Float, nullable=True)
+    profit = db.Column(db.Float, nullable=True)
+    market_share = db.Column(db.Float, nullable=True)
+    tokens_spent = db.Column(db.Integer, nullable=False, default=0)
+    timestamp = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+class ExperimentSubscriptionTokens(db.Model):
+    __tablename__ = 'experiment_subscription_tokens'
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, nullable=False)
+    subscription_tokens = db.Column(db.Integer, nullable=False)
+    submitted_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+class ExperimentEquityPlan(db.Model):
+    __tablename__ = 'experiment_equity_plan'
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, nullable=False)
+    percentage = db.Column(db.Integer, nullable=False)
+    tokens = db.Column(db.Integer, nullable=False)
+    submitted_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    
+
+
    
