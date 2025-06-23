@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import axios from 'axios';
 
+const serverUrl = process.env.NEXT_PUBLIC_SERVER_URL || "http://localhost:5000/api";
+
 export default function ResetPasswordPage() {
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');
@@ -12,13 +14,13 @@ export default function ResetPasswordPage() {
     setMessage('');
     setSuccess(false);
     try {
-      const res = await axios.post('http://127.0.0.1:5000/api/forgot-password', { email });
-      setMessage(`✅ ${res.data.message}`);
+      const res = await axios.post(`${serverUrl}/forgot-password`, { email });
+      setMessage(`${res.data.message}`);
       setSuccess(true);
       setEmail('');
     } catch (err: any) {
       const msg = err.response?.data?.message || 'Reset failed';
-      setMessage(`❌ ${msg}`);
+      setMessage(`${msg}`);
       setSuccess(false);
     }
   };
