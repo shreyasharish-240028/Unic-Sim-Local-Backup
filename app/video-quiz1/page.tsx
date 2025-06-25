@@ -11,8 +11,7 @@ type SubtitleLine = {
     start: number;
     end: number;
     text: string;
-}
-
+};
 
 export default function VidQuiz(){
     const router = useRouter();
@@ -55,22 +54,32 @@ export default function VidQuiz(){
         router.push("/video-quiz2");
 
     
-    
     useEffect(() => {
         async function fetchTranscript() {
-            const res = await fetch("/transcripts/vid1.srt");
-            const srt = await res.text();
+            try {
+                const res = await fetch("/transcripts/vid1.srt");
+                const srt = await res.text();
 
-            const parsed = parse(srt);
-            const cues = (parsed as any[])
-                .filter((item) => item.type === "cue")
-                .map((item) => ({
-                    start: item.data.start / 1000,
-                    end: item.data.end / 1000,
-                    text: item.data.text.replace(/<[^>]+>/g, ""),
-                })) as SubtitleLine[];
-            setTranscript(cues);
+                const parsed: any[] = parse(srt); // parsed is an array of cue objects
+
+                if (Array.isArray(parsed)) {
+                    const cues = parsed
+                        .filter((item) => item.type === "cue")
+                        .map((item) => ({
+                            start: item.data.start / 1000,
+                            end: item.data.end / 1000,
+                            text: item.data.text.replace(/<[^>]+>/g, ""),
+                        })) as SubtitleLine[];
+
+                    setTranscript(cues);
+                } else {
+                    console.error("Parsed result is not an array:", parsed);
+                    }
+            } catch (err) {
+                    console.error("Failed to fetch or parse subtitles:", err);
+                }
         }
+
         fetchTranscript();
     }, []);
 

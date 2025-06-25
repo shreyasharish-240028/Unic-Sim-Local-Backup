@@ -13,13 +13,6 @@ type SubtitleLine = {
     text: string;
 }
 
-//TRANSCRIPT
-//const Transcript =[
-    //"This is a sample subtitle.",
-    //"This is another sample subtitle.",
-    //"This is yet ANOTHER sample subtitle."
-//];
-
 export default function VidQuiz(){
     const router = useRouter();
     const [transcript, setTranscript] = useState<SubtitleLine[]>([]);

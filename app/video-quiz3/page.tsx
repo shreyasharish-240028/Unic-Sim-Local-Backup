@@ -13,13 +13,6 @@ type SubtitleLine = {
     text: string;
 }
 
-//TRANSCRIPT
-//const Transcript =[
-    //"This is a sample subtitle.",
-    //"This is another sample subtitle.",
-    //"This is yet ANOTHER sample subtitle."
-//];
-
 export default function VidQuiz(){
     const router = useRouter();
     const [transcript, setTranscript] = useState<SubtitleLine[]>([]);
@@ -91,15 +84,6 @@ export default function VidQuiz(){
         };
     }, []);
 
-    //const handleTimeUpdate = () => {
-        //const currentTime = videoRef.current?.currentTime || 0;
-        //const currentIndex = transcript.findIndex(
-            //(line) => currentTime >= line.start && currentTime <= line.end
-        //);
-        //if (currentIndex !== -1 && currentIndex !== activeIndex) {
-            //setActiveIndex(currentIndex);
-        //}
-    //};
     return(
         <div className = "flex flex-col lg:flex-row max-w-7xl mx-auto p-4 space-y-6 lg:space-y-0 lg:space-x-6 lg:h-[500px]">
             
