@@ -89,7 +89,7 @@ export default function SandboxSummaryPage() {
           { withCredentials: true }
         );
         
-        router.push('/');
+        router.push('/experiment-transition');
       } else {
         alert("Failed to submit answer. Please try again.");
       }
@@ -297,7 +297,7 @@ export default function SandboxSummaryPage() {
             </div>
           )}
 
-          {/* Proceed Button */}
+          
           <div className="text-center">
             <button
               onClick={handleProceed}
