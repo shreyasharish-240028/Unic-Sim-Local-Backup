@@ -25,7 +25,7 @@ export default function EquityPlan({ onSubmit }: EquityPlanProps) {
   };
 
   return (
-    <div className="p-6 space-y-4 w-full">
+    <div className="p-4 md:p-6 space-y-4 w-full max-w-xl mx-auto">
 
       <h2 className="text-xl font-semibold">Equity Plan</h2>
       
