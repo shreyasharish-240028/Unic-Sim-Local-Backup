@@ -3,34 +3,112 @@
 import { Button } from '@/components/ui/button';
 import SubscriptionPlan from './subscription-plan';
 import EquityPlan from './equity-plan';
+import { useState } from 'react';
 
 const markets = ['Market A', 'Market B'];
 const signals = ['Price Signal', 'Quality Signal', 'Demand Signal'];
 
 interface LeftPanelProps {
   userId: number;
-  onBuySignal: (market: string, signal: string) => void;
+  selectedSignals: { [market: string]: Set<string> };
+  onSignalToggle: (market: string, signal: string) => void;
+  signalPrices: { [market: string]: { [signal: string]: number } };
+  onConfirmSignals: () => void;
+  onSkipSignals: () => void;
+  disabled?: boolean;
   hint: string | null;
   onEquityPlanSubmit?: (percentage: number) => void;
   onSubscriptionBought?: () => void;
+  tokensRemaining: number;
+  subscriptionTokens: number;
+  round?: number;
+  equityPlanSubmitted?: boolean;
 }
 
-export default function LeftPanel({ userId, onBuySignal, hint, onEquityPlanSubmit, onSubscriptionBought }: LeftPanelProps) {
+export default function LeftPanel({ userId, selectedSignals, onSignalToggle, onConfirmSignals, onSkipSignals, disabled = false, onEquityPlanSubmit, onSubscriptionBought, tokensRemaining, subscriptionTokens, round, equityPlanSubmitted = false }: LeftPanelProps) {
   const isEvenUserId = userId % 2 === 0;
-  
+  // Track the order in which each signal is selected
+  const [selectionOrder, setSelectionOrder] = useState<string[]>([]);
+
+  // Helper to get a unique key for each signal
+  const getSignalKey = (market: string, signal: string) => `${market}|||${signal}`;
+
+  // Custom toggle to update selectionOrder
+  const handleSignalToggle = (market: string, signal: string) => {
+    const key = getSignalKey(market, signal);
+    const isSelected = selectedSignals[market]?.has(signal);
+    if (isSelected) {
+      setSelectionOrder(order => order.filter(k => k !== key));
+    } else {
+      setSelectionOrder(order => [...order, key]);
+    }
+    onSignalToggle(market, signal);
+  };
+
+  // Calculate total cost for selected signals
+  const totalCost = selectionOrder.reduce((sum, _key, idx) => {
+    // First use subscription tokens
+    if (idx < subscriptionTokens) {
+      return sum + 1;
+    }
+    // After subscription tokens are used, regular tokens cost incrementally
+    const regularTokenIndex = idx - subscriptionTokens;
+    return sum + (regularTokenIndex + 1);
+  }, 0);
+
+  // Calculate total available tokens (subscription + regular)
+  const totalAvailableTokens = subscriptionTokens + tokensRemaining;
+
+  // Map: signalKey -> cost (for selected signals)
+  const selectedSignalCostMap: Record<string, number> = {};
+  selectionOrder.forEach((key, idx) => {
+    
+    if (idx < subscriptionTokens) {
+      selectedSignalCostMap[key] = 1;
+    } else {
+      
+      const regularTokenIndex = idx - subscriptionTokens;
+      selectedSignalCostMap[key] = regularTokenIndex + 1;
+    }
+  });
+  // Calculate cost for next signal
+  const nextCost = selectionOrder.length < subscriptionTokens ? 1 : (selectionOrder.length - subscriptionTokens + 1);
+
   return (
-    <div className="p-6 space-y-6 w-full md:w-1/3">
-      {/* Conditional Plan Section */}
-      <div className="border-b pb-4">
-        {isEvenUserId ? (
-          <SubscriptionPlan onBuy={onSubscriptionBought} />
-        ) : (
-          <EquityPlan onSubmit={onEquityPlanSubmit} />
+    <div className={`p-4 md:p-6 space-y-6 w-full max-w-xl mx-auto ${disabled ? 'opacity-50 pointer-events-none' : ''}`}>
+      {/* Header */}
+      <div className="mb-2 flex flex-col items-center w-full">
+        <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Signal Selection</h2>
+        {round !== undefined && (
+          <span className="text-sm text-gray-600 dark:text-gray-300 mt-1">Round {round}</span>
+        )}
+      </div>
+      {/* Token Information */}
+      <div className="bg-gray-100 mt-12 dark:bg-gray-800 rounded-lg p-4 space-y-2">
+        <div className="flex justify-between items-center">
+          <span className="font-medium">Tokens Remaining:</span>
+          <span className="text-lg font-bold text-green-600 dark:text-green-400">{tokensRemaining}</span>
+        </div>
+        {isEvenUserId && (
+          <div className="flex justify-between items-center">
+            <span className="font-medium">Subscription Tokens:</span>
+            <span className="text-lg font-bold text-purple-600 dark:text-purple-400">{subscriptionTokens}</span>
+          </div>
         )}
       </div>
 
+      {/* Conditional Plan Section */}
+      {!equityPlanSubmitted && (
+        <div className="border-b pb-4">
+          {isEvenUserId ? (
+            <SubscriptionPlan onBuy={onSubscriptionBought} />
+          ) : (
+            <EquityPlan onSubmit={onEquityPlanSubmit} />
+          )}
+        </div>
+      )}
 
-      <div className="space-y-4">
+      <div className="space-y-4 mt-12">
         <div className="grid grid-cols-4 gap-4 font-semibold">
           <div></div>
           {signals.map(signal => (
@@ -38,33 +116,39 @@ export default function LeftPanel({ userId, onBuySignal, hint, onEquityPlanSubmi
           ))}
         </div>
 
-
         {markets.map(market => (
           <div key={market} className="grid grid-cols-4 gap-4 items-center">
             <div className="font-medium">{market}</div>
-            {signals.map(signal => (
-              <Button
-                className="w-full min-w-[80px] border bg-white text-black border-gray-300 hover:bg-gray-100 dark:bg-black dark:text-white dark:border-gray-700 dark:hover:bg-gray-800"
-                key={`${market}-${signal}`}
-                variant="outline"
-                onClick={() => onBuySignal(market, signal)}
-              >
-                Buy
-              </Button>
-            ))}
+            {signals.map(signal => {
+              const key = getSignalKey(market, signal);
+              const isSelected = selectedSignals[market]?.has(signal);
+              return (
+                <button
+                  key={key}
+                  className={`w-full min-w-[80px] border rounded px-2 py-1 ${isSelected ? 'bg-blue-500 text-white' : 'bg-white text-black'} border-gray-300 hover:bg-gray-100 hover:text-black dark:bg-black dark:text-white dark:border-gray-700 dark:hover:bg-gray-800`}
+                  type="button"
+                  onClick={() => handleSignalToggle(market, signal)}
+                  disabled={disabled}
+                >
+                  {isSelected ? 'Selected' : 'Select'}
+                  <div className="text-xs mt-1">
+                    ${isSelected ? selectedSignalCostMap[key] ?? 1 : nextCost}
+                  </div>
+                </button>
+              );
+            })}
           </div>
         ))}
 
-
-        <div className="grid grid-cols-4">
-          <div className="col-start-2 col-span-3">
-            <div
-              className="p-4 rounded-lg bg-muted text-sm text-muted-foreground min-h-[3rem] dark:bg-muted/80 dark:text-white"
-              style={{ whiteSpace: 'pre-wrap' }}
-            >
-              {hint ? hint : 'Click Buy to get more info.'}
-            </div>
-          </div>
+        <div className="flex flex-col space-y-2 mt-8">
+          <Button 
+            onClick={onConfirmSignals} 
+            disabled={disabled || totalCost > totalAvailableTokens} 
+            className="w-full bg-black text-white hover:bg-green-700"
+          >
+            {totalCost > 0 ? `Purchase Signals ($${totalCost})` : 'Purchase Signals'}
+          </Button>
+          <Button onClick={onSkipSignals} disabled={disabled} className="w-full bg-gray-400 text-white hover:bg-gray-500">Skip (No Signal)</Button>
         </div>
       </div>
     </div>
