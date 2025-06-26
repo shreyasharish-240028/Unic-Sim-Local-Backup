@@ -1,24 +1,29 @@
+'use client';
+
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import axios from 'axios';
+import { useRouter } from 'next/navigation';
 
-const serverUrl = process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:5001/api';
+interface RequireAuthProps {
+  children: React.ReactNode;
+}
 
-export default function RequireAuth({ children }: { children: React.ReactNode }) {
+export default function RequireAuth({ children }: RequireAuthProps) {
   const [checking, setChecking] = useState(true);
   const router = useRouter();
 
   useEffect(() => {
-    const checkLogin = async () => {
+    const checkAuth = async () => {
       try {
-        await axios.get(`${serverUrl}/check-session`, { withCredentials: true });
+        await axios.get('/api/check-session', { withCredentials: true });
         setChecking(false);
       } catch {
+        setChecking(false);
         router.push('/login');
       }
     };
-    checkLogin();
-  }, []);
+    checkAuth();
+  }, [router]);
 
   if (checking) return null; 
 
