@@ -31,7 +31,7 @@ export function SiteHeader() {
             </NavigationMenu>
 
             {/* Right side: Sign Up + Theme Toggle */}
-            <div className="flex items-center gap-4">
+            {/* <div className="flex items-center gap-4">
 
             <Button className="w-24 bg-transparent hover:bg-transparent text-black dark:text-white border border-transparent 
                               hover:border-black dark:hover:border-white transition-colors duration-100">
@@ -41,7 +41,7 @@ export function SiteHeader() {
             <Button className="w-24 bg-transparent hover:bg-transparent text-black dark:text-white border border-black dark:border-white 
                               hover:bg-black hover:text-white dark:hover:bg-white dark:hover:text-black transition-colors duration-100">
                 <a href="/login">Login</a>
-            </Button>
+            </Button> */}
 
             {mounted && (
                 <Button
@@ -58,7 +58,7 @@ export function SiteHeader() {
                 </Button>
             )}
             </div>
-        </div>
+        {/* </div> */}
     </header>
 
   )
