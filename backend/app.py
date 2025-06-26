@@ -309,6 +309,39 @@ def submit_overconfidence_ct():
     })
     return response, 200
 
+@app.route('/api/quiz-results', methods=['GET'])
+@token_required
+def get_quiz_results():
+    user_id = g.user.get('user', {}).get('id')
+
+
+    risk = RiskAversion.query.filter_by(user_id=user_id).order_by(RiskAversion.submitted_at.desc()).first()
+    risk_result = {'simulated_payment': risk.simulated_payment} if risk else None
+
+
+    oct_responses = OverConfidenceCT.query.filter_by(user_id=user_id).order_by(OverConfidenceCT.submitted_at.desc()).all()
+    oct_by_q = {}
+    for resp in oct_responses:
+        qid = resp.question_id
+        if qid not in oct_by_q:
+            oct_by_q[qid] = resp
+    correct_ranges = sum(1 for resp in oct_by_q.values() if resp.contains_answer)
+    oct_result = {
+        'correct_ranges': correct_ranges,
+        'total_questions': 3
+    } if oct_by_q else None
+
+    crt = CognitiveReflection.query.filter_by(user_id=user_id).order_by(CognitiveReflection.submitted_at.desc()).first()
+    crt_result = {
+        'total_correct': int(crt.total_correct),
+        'total_questions': 3
+    } if crt else None
+
+    return jsonify({
+        'risk_aversion': risk_result,
+        'oct': oct_result,
+        'crt': crt_result
+    }), 200
 
 if __name__ == '__main__':
     app.run(host='localhost',port=5001, debug=True)  
