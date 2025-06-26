@@ -41,3 +41,10 @@ yarn-error.log*
 next-env.d.ts
 
 __pycache__/
+
+# next-video
+videos/*
+!videos/*.json
+!videos/*.js
+!videos/*.ts
+public/_next-video

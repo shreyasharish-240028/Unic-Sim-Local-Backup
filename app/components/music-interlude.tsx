@@ -13,6 +13,7 @@ export default function MusicInterlude({ onContinue, audioSrc }: MusicInterludeP
   const [isDone, setIsDone] = useState(false);
   const audioRef = useRef<HTMLAudioElement>(null);
 
+
   useEffect(() => {
     // Start music
     if (audioRef.current) {
