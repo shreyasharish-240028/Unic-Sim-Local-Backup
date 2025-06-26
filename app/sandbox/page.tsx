@@ -34,7 +34,8 @@ interface StatusResponse {
   user_id: number;
   tokens_remaining: number;
   subscription_tokens: number;
-  signals: { signal_type: string; signal_low: number; signal_high: number }[];
+  equity_plan_submitted: boolean;
+  signals: { signal_type: string; market: string; low: number; high: number; cost: number }[];
   launch?: {
     price: number;
     quality: number;
@@ -46,6 +47,9 @@ interface StatusResponse {
   history: HistoryItem[];
 }
 
+const markets = ["Market A", "Market B"];
+const signals = ["Price Signal", "Quality Signal", "Demand Signal"];
+
 export default function SandboxPage() {
   const [price, setPrice] = useState<number | "">("");
   const [quality, setQuality] = useState<number | "">("");
@@ -56,7 +60,52 @@ export default function SandboxPage() {
   const [hasLaunched, setHasLaunched] = useState<boolean>(false);
 
   const [hint, setHint] = useState<string | null>(null);
+  const [equityPlanSubmitted, setEquityPlanSubmitted] = useState<boolean>(false);
   const router = useRouter();
+
+  // Get persisted state from localStorage
+  const getPersistedState = () => {
+    if (typeof window === 'undefined') return { round: 1, stage: 'signal-selection' as const };
+    
+    const persistedRound = localStorage.getItem('sandbox-current-round');
+    const persistedStage = localStorage.getItem('sandbox-current-stage');
+    
+    return {
+      round: persistedRound ? parseInt(persistedRound) : 1,
+      stage: (persistedStage === 'signal-selection' || persistedStage === 'product-launch') 
+        ? persistedStage as 'signal-selection' | 'product-launch'
+        : 'signal-selection' as const
+    };
+  };
+
+  const [stage, setStage] = useState<'signal-selection' | 'product-launch'>(() => {
+    return getPersistedState().stage;
+  });
+  
+  const [selectedSignals, setSelectedSignals] = useState<{ [market: string]: Set<string> }>(
+    () => Object.fromEntries(markets.map(m => [m, new Set()]))
+  );
+  const [signalPrices, setSignalPrices] = useState<{ [market: string]: { [signal: string]: number } }>(
+    () => Object.fromEntries(markets.map(m => [m, Object.fromEntries(signals.map(s => [s, 1]))]))
+  );
+  const [signalFeedback, setSignalFeedback] = useState<{ [market: string]: { [signal: string]: string } }>({});
+  const [signalSelectionComplete, setSignalSelectionComplete] = useState(() => {
+    return getPersistedState().stage === 'product-launch';
+  });
+
+  // Persist stage changes to localStorage
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('sandbox-current-stage', stage);
+    }
+  }, [stage]);
+
+  // Persist round changes to localStorage
+  useEffect(() => {
+    if (status && typeof window !== 'undefined') {
+      localStorage.setItem('sandbox-current-round', status.round.toString());
+    }
+  }, [status?.round]);
 
   // Check completion status on mount
   useEffect(() => {
@@ -67,6 +116,11 @@ export default function SandboxPage() {
         });
         
         if (response.data.completed) {
+          // Clear localStorage when simulation is completed
+          if (typeof window !== 'undefined') {
+            localStorage.removeItem('sandbox-current-round');
+            localStorage.removeItem('sandbox-current-stage');
+          }
           router.push('/sandbox-summary');
         }
       } catch (error) {
@@ -77,60 +131,108 @@ export default function SandboxPage() {
     checkCompletion();
   }, [router]);
 
-  // Initial fetch on mount
+  // Initial fetch on mount with persisted round
   useEffect(() => {
+    const persistedState = getPersistedState();
     axios
-      .get(`${serverUrl}/sandbox/status?round=1`, { withCredentials: true })
+      .get(`${serverUrl}/sandbox/status?round=${persistedState.round}`, { withCredentials: true })
       .then((res) => {
         setStatus(res.data);
         setHasLaunched(!!res.data.launch);
         setFeedbackMessage(undefined);
+        setEquityPlanSubmitted(res.data.equity_plan_submitted);
       })
-      .catch((err) => console.error("Initial status error:", err));
+      .catch((err) => {
+        console.error("Initial status error:", err);
+        // If the persisted round doesn't exist, fall back to round 1
+        if (err.response?.status === 404) {
+          axios
+            .get(`${serverUrl}/sandbox/status?round=1`, { withCredentials: true })
+            .then((res) => {
+              setStatus(res.data);
+              setHasLaunched(!!res.data.launch);
+              setFeedbackMessage(undefined);
+              setEquityPlanSubmitted(res.data.equity_plan_submitted);
+            })
+            .catch((fallbackErr) => console.error("Fallback status error:", fallbackErr));
+        }
+      });
   }, []);
 
-  // Fetch updated status when round changes
+  // Signal selection logic 
+  const handleSignalToggle = (market: string, signal: string) => {
+    setSelectedSignals(prev => {
+      const newSelected = { ...prev };
+      const set = new Set(newSelected[market]);
+      if (set.has(signal)) {
+        set.delete(signal);
+      } else {
+        set.add(signal);
+      }
+      newSelected[market] = set;
+      return newSelected;
+    });
+  };
+
   useEffect(() => {
+    setSignalPrices(prev => {
+      const newPrices: typeof prev = {};
+      // Calculate total number of selected signals across all markets
+      const totalSelected = markets.reduce((sum, market) => sum + (selectedSignals[market]?.size || 0), 0);
+      for (const market of markets) {
+        newPrices[market] = {};
+        for (const signal of signals) {
+          newPrices[market][signal] = 1 + totalSelected;
+        }
+      }
+      return newPrices;
+    });
+  }, [selectedSignals]);
+
+  const handleConfirmSignals = async () => {
     if (!status) return;
-    axios
-      .get(`${serverUrl}/sandbox/status?round=${status.round}`, { withCredentials: true })
-      .then((res) => {
-        setStatus(res.data);
-        setHasLaunched(!!res.data.launch);
-        setFeedbackMessage(undefined);
-      })
-      .catch((err) => console.error("Status fetch error:", err));
-  }, [status?.round]);
+    const feedback: typeof signalFeedback = {};
+    for (const market of markets) {
+      feedback[market] = {};
+      for (const signal of selectedSignals[market]) {
+        try {
+          const response = await axios.post(
+            `${serverUrl}/sandbox/buy-signal`,
+            {
+              round: status.round,
+              market,
+              signal_type: signal.toLowerCase().replace(" signal", ""),
+            },
+            { withCredentials: true }
+          );
+          const data = response.data;
+          const low = data.signal_range?.low?.toFixed(2) ?? "N/A";
+          const high = data.signal_range?.high?.toFixed(2) ?? "N/A";
+          feedback[market][signal] = `Range: [${low} - ${high}]`;
+        } catch (error: any) {
+          feedback[market][signal] = error?.response?.data?.error || "Failed to buy signal.";
+        }
+      }
+    }
+    setSignalFeedback(feedback);
+    setStage('product-launch');
+    setSignalSelectionComplete(true);
+    
+    // Persist the stage change
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('sandbox-current-stage', 'product-launch');
+    }
+    
+    fetchStatus();
+  };
 
-  const handleBuySignal = async (market: string, signal: string) => {
-    if (!status) return;
-
-    try {
-      const response = await axios.post(
-        `${serverUrl}/sandbox/buy-signal`,
-        {
-          round: status.round,
-          market,
-          signal_type: signal.toLowerCase().replace(" signal", ""),
-        },
-        { withCredentials: true }
-      );
-
-      const data = response.data;
-      const low = data.signal_range?.low?.toFixed(2) ?? "N/A";
-      const high = data.signal_range?.high?.toFixed(2) ?? "N/A";
-      const tokens = data.tokens_remaining ?? "unknown";
-
-      setHint(`Bought ${signal} in ${market}.\nRange: [${low} - ${high}]. Tokens left: ${tokens}`);
-
-      // Refresh status
-      const refreshed = await axios.get(`${serverUrl}/sandbox/status?round=${status.round}`, {
-        withCredentials: true,
-      });
-      setStatus(refreshed.data);
-    } catch (error: any) {
-      console.error("Buy signal error:", error);
-      setHint(error?.response?.data?.error || "Failed to buy signal.");
+  const handleSkipSignals = () => {
+    setStage('product-launch');
+    setSignalSelectionComplete(true);
+    
+    // Persist the stage change
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('sandbox-current-stage', 'product-launch');
     }
   };
 
@@ -152,24 +254,45 @@ export default function SandboxPage() {
         withCredentials: true,
       });
       setStatus(refreshed.data);
+      setEquityPlanSubmitted(true);
     } catch (error: any) {
       console.error("Equity plan error:", error);
       setHint(error?.response?.data?.error || "Failed to submit equity plan.");
     }
   };
 
-  async function onLaunch(market: string, price: number, quality: number) {
+  async function onLaunch(market: string, price: number, quality: number, priceA?: number, qualityA?: number, priceB?: number, qualityB?: number) {
     if (!status) return;
 
     try {
-      await axios.post(
-        `${serverUrl}/sandbox/launch-product`,
-        {
+      let requestData: any = {
+        round: status.round,
+        market,
+      };
+
+      // Handle dual market launch
+      if (market === "Market A and B") {
+        requestData = {
+          round: status.round,
+          market: "Market A and B",
+          price_a: priceA,
+          quality_a: qualityA,
+          price_b: priceB,
+          quality_b: qualityB,
+        };
+      } else {
+        // Single market launch
+        requestData = {
           round: status.round,
           market,
           price,
           quality,
-        },
+        };
+      }
+
+      await axios.post(
+        `${serverUrl}/sandbox/launch-product`,
+        requestData,
         {
           withCredentials: true,
         }
@@ -187,25 +310,19 @@ export default function SandboxPage() {
     }
   }
 
-  function onNextRound() {
-    if (!status || status.round >= status.total_rounds) return;
-
-    setFeedbackMessage(undefined);
-    setHasLaunched(false);
-    setHint(null);
-
-    setStatus({
-      ...status,
-      round: status.round + 1,
-      signals: [],
-      launch: undefined,
-    });
-
-    // Reset inputs for new round
-    setPrice("");
-    setQuality("");
-    setSelectedMarket("Market A");
-  }
+  const fetchStatus = useCallback(async () => {
+    try {
+      // Use the current status round if available, otherwise use persisted round
+      const currentRound = status?.round || getPersistedState().round;
+      const response = await axios.get(`${serverUrl}/sandbox/status?round=${currentRound}`, { withCredentials: true });
+      setStatus(response.data);
+      setHasLaunched(!!response.data.launch);
+      setFeedbackMessage(undefined);
+      setEquityPlanSubmitted(response.data.equity_plan_submitted);
+    } catch (error: any) {
+      console.error("Error fetching sandbox status:", error);
+    }
+  }, []); 
 
   // Convert history data to display format
   const formatHistoryForDisplay = (history: HistoryItem[]) => {
@@ -217,7 +334,7 @@ export default function SandboxPage() {
       } else if (item.action_type === 'equity_plan') {
         return `Round ${item.round}: Equity plan for ${item.equity_percentage}%, received ${item.equity_tokens_earned} tokens`;
       } else if (item.action_type === 'sub_purchase') {
-        // Parse plan details from signal_type field
+
         const planDetails = item.signal_type?.split('_') || [];
         const planName = planDetails[0] || 'Unknown';
         const tokens = planDetails[1] || '0';
@@ -227,67 +344,124 @@ export default function SandboxPage() {
     });
   };
 
-  const fetchStatus = useCallback(async () => {
-    try {
-      const response = await axios.get(`${serverUrl}/sandbox/status?round=${status?.round || 1}`, { withCredentials: true });
-      setStatus(response.data);
-      setHasLaunched(!!response.data.launch);
-      setFeedbackMessage(undefined);
-    } catch (error: any) {
-      console.error("Error fetching sandbox status:", error);
+  function onNextRound() {
+    if (!status || status.round >= status.total_rounds) return;
+    setFeedbackMessage(undefined);
+    setHasLaunched(false);
+    setHint(null);
+    const newRound = status.round + 1;
+    setStatus({
+      ...status,
+      round: newRound,
+      signals: [],
+      launch: undefined,
+    });
+    setPrice("");
+    setQuality("");
+    setSelectedMarket("Market A");
+    setStage('signal-selection');
+    setSelectedSignals(Object.fromEntries(markets.map(m => [m, new Set()])));
+    setSignalFeedback({});
+    setSignalSelectionComplete(false);
+    
+    
+    // Persist the new round and stage
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('sandbox-current-round', newRound.toString());
+      localStorage.setItem('sandbox-current-stage', 'signal-selection');
     }
-  }, []);
-
-  useEffect(() => {
-    fetchStatus();
-  }, [fetchStatus]);
+  }
 
   if (!status) return <div className="p-4">Loading...</div>;
 
+  // If signal selection is not complete, show only the signal selection page
+  if (!signalSelectionComplete) {
+    return (
+      <div className="flex flex-col min-h-screen">
+        <div className="bg-yellow-300 text-black text-center p-2 text-sm font-bold dark:bg-yellow-700">
+          Practice Only – This Will Not Affect Your Score.
+        </div>
+        <main className="flex flex-col pt-8">
+          <div className="w-full max-w-xl mx-auto">
+            <LeftPanel
+              userId={status.user_id}
+              onSignalToggle={handleSignalToggle}
+              selectedSignals={selectedSignals}
+              signalPrices={signalPrices}
+              onConfirmSignals={handleConfirmSignals}
+              onSkipSignals={handleSkipSignals}
+              disabled={false}
+              hint={hint}
+              onEquityPlanSubmit={handleEquityPlanSubmit}
+              onSubscriptionBought={fetchStatus}
+              tokensRemaining={status.tokens_remaining}
+              subscriptionTokens={status.subscription_tokens}
+              equityPlanSubmitted={equityPlanSubmitted}
+              round={status.round}
+            />
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  // Main sandbox UI after signal selection
   return (
     <div className="flex flex-col min-h-screen">
       <div className="bg-yellow-300 text-black text-center p-2 text-sm font-bold dark:bg-yellow-700">
         Practice Only – This Will Not Affect Your Score.
       </div>
       <main className="flex flex-grow flex-col md:flex-row">
-        <LeftPanel
-          userId={status.user_id}
-          onBuySignal={handleBuySignal}
-          hint={hint}
-          onEquityPlanSubmit={handleEquityPlanSubmit}
-          onSubscriptionBought={fetchStatus}
-        />
-
-        <CenterPanel
-          price={price}
-          quality={quality}
-          setPrice={setPrice}
-          setQuality={setQuality}
-          selectedMarket={selectedMarket}
-          setSelectedMarket={setSelectedMarket}
-          onLaunch={onLaunch}
-          hasLaunched={hasLaunched}
-          feedbackMessage={feedbackMessage}
-          tokensRemaining={status.tokens_remaining}
-        />
-
-        <RightPanel
-          userId={status.user_id}
-          tokensRemaining={status.tokens_remaining}
-          subscriptionTokens={status.subscription_tokens}
-          currentRound={status.round}
-          totalRounds={status.total_rounds}
-          signals={status.signals.map((s) => ({
-            signal_type: s.signal_type,
-            low: s.signal_low,
-            high: s.signal_high,
-            cost: 0,
-          }))}
-          actionsTaken={formatHistoryForDisplay(status.history)}
-          onNextRound={onNextRound}
-          canProceed={true}
-          hasLaunched={hasLaunched}
-        />
+        <div className="flex-1 flex justify-center p-4 border-r border-gray-200 dark:border-gray-700">
+          <CenterPanel
+            price={price}
+            quality={quality}
+            setPrice={setPrice}
+            setQuality={setQuality}
+            selectedMarket={selectedMarket}
+            setSelectedMarket={setSelectedMarket}
+            onLaunch={onLaunch}
+            hasLaunched={hasLaunched}
+            feedbackMessage={feedbackMessage}
+            tokensRemaining={status.tokens_remaining}
+            disabled={stage !== 'product-launch'}
+          />
+        </div>
+        <div className="flex-1">
+          <RightPanel
+            userId={status.user_id}
+            tokensRemaining={status.tokens_remaining}
+            subscriptionTokens={status.subscription_tokens}
+            currentRound={status.round}
+            totalRounds={status.total_rounds}
+            signals={(() => {
+              // Build latest signals from history
+              const latest: { [key: string]: any } = {};
+              for (let i = status.history.length - 1; i >= 0; i--) {
+                const h = status.history[i];
+                if (h.action_type === 'signal_purchase' && h.signal_type && h.market) {
+                  const key = h.market + '-' + h.signal_type;
+                  if (!latest[key]) {
+                    latest[key] = {
+                      signal_type: h.signal_type,
+                      market: h.market,
+                      low: h.signal_low,
+                      high: h.signal_high,
+                      cost: h.tokens_spent,
+                    };
+                  }
+                }
+              }
+              return Object.values(latest);
+            })()}
+            actionsTaken={formatHistoryForDisplay(status.history)}
+            onNextRound={onNextRound}
+            canProceed={true}
+            hasLaunched={hasLaunched}
+            disabled={stage !== 'product-launch'}
+            totalProfit={status.history.filter(h => h.action_type === 'product_launch' && typeof h.profit === 'number').reduce((sum, h) => sum + (h.profit || 0), 0)}
+          />
+        </div>
       </main>
     </div>
   );
