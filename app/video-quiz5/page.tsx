@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import Video from "next-video";
 import vid1 from "@/videos/vid1.mp4";
 import { parse } from "subtitle";
-import { sleep } from "next-video/dist/utils/utils.js";
 
 type SubtitleLine = {
     start: number;
@@ -24,14 +23,10 @@ export default function VidQuiz(){
     const [selectedAnswer, setSelectedAnswer] = useState<string | null>(null);
     const [isCorrect, setIsCorrect] = useState<boolean | null>(null);
     const [canContinue, setCanContinue] = useState(false);
+    const [question, setQuestion] = useState<string>("");
+    const [mcqOptions, setMcqOptions] = useState<{value: string; label: string}[]>([]);
 
 
-    const mcqOptions = [
-        { value: "a", label: "A"},
-        { value: "b", label: "B"},
-        { value: "c", label: "C"},
-        { value: "d", label: "D"},
-    ];
 
     const handleVideoEnd = () => setShowQuestion(true);
 
@@ -54,36 +49,76 @@ export default function VidQuiz(){
     const handleNext = () =>
         router.push("/video-quiz6");
 
+    const handleReplay = () => {
+        setShowQuestion(false);
+        setSelectedAnswer(null);
+        setSelectedAnswer(null);
+        setIsCorrect(null);
+        setCanContinue(false);
+        const video = videoRef.current;
+        if (video) {
+            video.currentTime = 0;
+            video.play();
+        }
+    };
+
     
     
     useEffect(() => {
         async function fetchTranscript() {
-            const res = await fetch("/transcripts/vid1.srt");
-            const srt = await res.text();
-            const parsed = parse(srt);
-            const cues = (parsed as any[])
-                .filter((item) => item.type === "cue")
-                .map((item) => ({
-                    start: item.data.start / 1000,
-                    end: item.data.end / 1000,
-                    text: item.data.text.replace(/<[^>]+>/g, "")
-                })) as SubtitleLine[];
-            setTranscript(cues);
+            try {
+                const res = await fetch("/transcripts/vid1.srt");
+                const srt = await res.text();
+
+                const parsed: any[] = parse(srt); // parsed is an array of cue objects
+
+                if (Array.isArray(parsed)) {
+                    const cues = parsed
+                        .filter((item) => item.type === "cue")
+                        .map((item) => ({
+                            start: item.data.start / 1000,
+                            end: item.data.end / 1000,
+                            text: item.data.text.replace(/<[^>]+>/g, ""),
+                        })) as SubtitleLine[];
+
+                    setTranscript(cues);
+                } else {
+                    console.error("Parsed result is not an array:", parsed);
+                    }
+            } catch (err) {
+                    console.error("Failed to fetch or parse subtitles:", err);
+                }
         }
+
         fetchTranscript();
     }, []);
+
     useEffect(() => {
         const video = videoRef.current;
         if (!video) return;
         const handleTimeUpdate = () => {
             setCurrentTime(video.currentTime);
         };
-        
         video.addEventListener("timeupdate", handleTimeUpdate)
         return () => {
             video.removeEventListener("timeupdate", handleTimeUpdate);
         };
     }, []);
+    
+    useEffect(() => {
+        if (!showQuestion) return;
+        async function fetchQuestion() {
+            try{
+                const res = await fetch("/api/get-question?questionId=vid5-q1");
+                const data = await res.json();
+                setQuestion(data.question);
+                setMcqOptions(data.options);
+            }catch (err){
+            console.error("Question generation failed:", err);
+            }
+        }
+        fetchQuestion();
+    }, [showQuestion]);
 
     return(
         <div className = "flex flex-col lg:flex-row max-w-7xl mx-auto p-4 space-y-6 lg:space-y-0 lg:space-x-6 lg:h-[500px]">
@@ -93,11 +128,11 @@ export default function VidQuiz(){
                     Welcome to FlexTech
                 </h2>
                 <div className="flex-1">
-                    <Video src={vid1} onEnded ={handleVideoEnd} className="w-full h-full"/>
+                    <Video ref = {videoRef} src={vid1} onEnded ={handleVideoEnd} className="w-full h-full"/>
                 </div>
             </div>
 
-            <div className="lg:w-1/3 w-full bg-gray-100 rounded-xl p-4 overflow-y-auto h-full">
+            <div className="lg:w-1/3 w-full bg-gray-100 rounded-xl p-4 overflow-y-auto h-full lg:mt-12">
                 <h2 className="text-xl font-semibold mb-3">
                     Transcript
                 </h2>
@@ -121,7 +156,7 @@ export default function VidQuiz(){
                 <div className ="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50">
                     <div className ="bg-white rounded-xl p-6 max-w-md w-full shadow-lg">
                         <h3 className ="text-lg font-semibold mb-4">Question:</h3>
-                        <p className ="mb-4">What is your goal in this experiment?</p>
+                        <p className ="font-semibold mb-4">{question}</p>
 
                         <div className ="space-y-2 mb-4">
                             {mcqOptions.map(({value, label}) => (
@@ -144,8 +179,14 @@ export default function VidQuiz(){
                                 Incorrect Answer. Please Try Again! Remember .......
                             </p>
                         )}
-                        {/*BUTTON*/}
+                        {/*BUTTONS*/}
                         <div className="flex justify-end space-x-3">
+                            <button
+                                onClick = {handleReplay}
+                                className = "bg-yellow-500 text-white px-4 py-2 rounded hover:bg-yellow-600"
+                                >
+                                    Replay Video
+                                </button>
                             <button
                                 onClick={handleSubmit}
                                 className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
