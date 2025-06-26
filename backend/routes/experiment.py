@@ -15,7 +15,7 @@ def generate_signal_range(true_value: float, count: int, base_spread: float = 6.
 
 
 def calculate_remaining_tokens(user_id: int) -> int:
-    """Calculate remaining tokens across all rounds for a user"""
+
     total_tokens_used_signals = db.session.query(db.func.sum(ExperimentSignal.cost)).filter_by(
         user_id=user_id
     ).scalar() or 0
@@ -58,9 +58,7 @@ def buy_signal():
     if not (round_num and market and signal_type):
         return jsonify({"error": "Missing required fields."}), 400
 
-    
-    # Count signals paid with regular tokens in this round 
-    # Only count signals where cost > 0 
+     
     previous_signals_with_regular_tokens = ExperimentSignal.query.filter_by(
         user_id=user_id,
         round=round_num
@@ -124,7 +122,6 @@ def buy_signal():
     )
     db.session.add(new_signal)
     
-    # Add entry to ExperimentHistory
     history_entry = ExperimentHistory(
         user_id=user_id,
         round=round_num,
@@ -154,84 +151,209 @@ def launch_product():
     market = data.get("market")
     price = data.get("price")
     quality = data.get("quality")
+    
+    # Dual market launch parameters
+    price_a = data.get("price_a")
+    quality_a = data.get("quality_a")
+    price_b = data.get("price_b")
+    quality_b = data.get("quality_b")
 
     user_id = g.user.get('user', {}).get('id')
     if not user_id:
         return jsonify({"error": "User ID not found."}), 400
 
-    if not all([round_num, market, price is not None, quality is not None]):
-        return jsonify({"error": "Missing required fields."}), 400
+    if market == "Market A and B":
+        if not all([round_num, price_a is not None, quality_a is not None, price_b is not None, quality_b is not None]):
+            return jsonify({"error": "Missing required fields for dual market launch."}), 400
+        
+        # Check if already launched this round
+        existing_launches = ExperimentLaunch.query.filter_by(
+            user_id=user_id, round=round_num
+        ).all()
+        if existing_launches:
+            return jsonify({"error": "Already launched this round."}), 400
 
-    # Check if already launched this round
-    existing_launch = ExperimentLaunch.query.filter_by(
-        user_id=user_id, round=round_num
-    ).first()
-    if existing_launch:
-        return jsonify({"error": "Already launched this round."}), 400
+        tokens_remaining = calculate_remaining_tokens(user_id)
+        launch_cost = 4  # 2 tokens per market
 
-    # Calculate remaining tokens using helper function
-    tokens_remaining = calculate_remaining_tokens(user_id)
-    launch_cost = 2  
+        if tokens_remaining < launch_cost:
+            return jsonify({
+                "error": "Insufficient tokens to launch.",
+                "required": launch_cost,
+                "available": tokens_remaining
+            }), 400
 
-    if tokens_remaining < launch_cost:
+        # Launch in Market A
+        true_vals_a = TRUE_MARKET_VALUES.get("Market A")
+        if not true_vals_a:
+            return jsonify({"error": "Invalid Market A."}), 400
+
+        demand_a = true_vals_a["demand"]
+        revenue_a = max(0, (price_a * 0.5 + quality_a * 0.5) * demand_a / 100)
+        cost_a = 2 + price_a * 0.1 + quality_a * 0.05
+        profit_a = revenue_a - cost_a
+        market_share_a = revenue_a / (demand_a * 1.5)
+
+        launch_a = ExperimentLaunch(
+            user_id=user_id,
+            round=round_num,
+            market="Market A",
+            price=price_a,
+            quality=quality_a,
+            revenue=revenue_a,
+            cost=cost_a,
+            profit=profit_a,
+            market_share=market_share_a,
+            timestamp=datetime.utcnow()
+        )
+        db.session.add(launch_a)
+
+        # Launch in Market B
+        true_vals_b = TRUE_MARKET_VALUES.get("Market B")
+        if not true_vals_b:
+            return jsonify({"error": "Invalid Market B."}), 400
+
+        demand_b = true_vals_b["demand"]
+        revenue_b = max(0, (price_b * 0.5 + quality_b * 0.5) * demand_b / 100)
+        cost_b = 2 + price_b * 0.1 + quality_b * 0.05
+        profit_b = revenue_b - cost_b
+        market_share_b = revenue_b / (demand_b * 1.5)
+
+        launch_b = ExperimentLaunch(
+            user_id=user_id,
+            round=round_num,
+            market="Market B",
+            price=price_b,
+            quality=quality_b,
+            revenue=revenue_b,
+            cost=cost_b,
+            profit=profit_b,
+            market_share=market_share_b,
+            timestamp=datetime.utcnow()
+        )
+        db.session.add(launch_b)
+
+        # Add history entries for both launches
+        history_entry_a = ExperimentHistory(
+            user_id=user_id,
+            round=round_num,
+            action_type='product_launch',
+            market="Market A",
+            price=price_a,
+            quality=quality_a,
+            revenue=revenue_a,
+            cost=cost_a,
+            profit=profit_a,
+            market_share=market_share_a,
+            tokens_spent=2,
+            timestamp=datetime.utcnow()
+        )
+        db.session.add(history_entry_a)
+
+        history_entry_b = ExperimentHistory(
+            user_id=user_id,
+            round=round_num,
+            action_type='product_launch',
+            market="Market B",
+            price=price_b,
+            quality=quality_b,
+            revenue=revenue_b,
+            cost=cost_b,
+            profit=profit_b,
+            market_share=market_share_b,
+            tokens_spent=2,
+            timestamp=datetime.utcnow()
+        )
+        db.session.add(history_entry_b)
+
+        db.session.commit()
+
+        total_revenue = revenue_a + revenue_b
+        total_cost = cost_a + cost_b
+        total_profit = profit_a + profit_b
+
         return jsonify({
-            "error": "Insufficient tokens to launch.",
-            "required": launch_cost,
-            "available": tokens_remaining
-        }), 400
+            "revenue": total_revenue,
+            "cost": total_cost,
+            "net_profit": total_profit,
+            "tokens_remaining": tokens_remaining - launch_cost,
+            "market_share": (market_share_a + market_share_b) / 2
+        })
 
-    # Calculate revenue, cost, profit based on price, quality, market
-    true_vals = TRUE_MARKET_VALUES.get(market)
-    if not true_vals:
-        return jsonify({"error": "Invalid market."}), 400
+    else:
+        # Single market launch
+        if not all([round_num, market, price is not None, quality is not None]):
+            return jsonify({"error": "Missing required fields."}), 400
 
-    #formula - UPDATE WITH NEW FORMULA FROM PROF
-    demand = true_vals["demand"]
-    revenue = max(0, (price * 0.5 + quality * 0.5) * demand / 100)
-    cost = launch_cost + price * 0.1 + quality * 0.05
-    profit = revenue - cost
-    market_share = revenue / (demand * 1.5) 
+        # Check if already launched this round
+        existing_launch = ExperimentLaunch.query.filter_by(
+            user_id=user_id, round=round_num
+        ).first()
+        if existing_launch:
+            return jsonify({"error": "Already launched this round."}), 400
 
+        # Calculate remaining tokens using helper function
+        tokens_remaining = calculate_remaining_tokens(user_id)
+        launch_cost = 2  
 
-    launch = ExperimentLaunch(
-        user_id=user_id,
-        round=round_num,
-        market=market,
-        price=price,
-        quality=quality,
-        revenue=revenue,
-        cost=cost,
-        profit=profit,
-        market_share=market_share,
-        timestamp=datetime.utcnow()
-    )
-    db.session.add(launch)
-    
-    history_entry = ExperimentHistory(
-        user_id=user_id,
-        round=round_num,
-        action_type='product_launch',
-        market=market,
-        price=price,
-        quality=quality,
-        revenue=revenue,
-        cost=cost,
-        profit=profit,
-        market_share=market_share,
-        tokens_spent=launch_cost,
-        timestamp=datetime.utcnow()
-    )
-    db.session.add(history_entry)
-    
-    db.session.commit()
+        if tokens_remaining < launch_cost:
+            return jsonify({
+                "error": "Insufficient tokens to launch.",
+                "required": launch_cost,
+                "available": tokens_remaining
+            }), 400
 
-    return jsonify({
-        "revenue": revenue,
-        "cost": cost,
-        "net_profit": profit,
-        "tokens_remaining": tokens_remaining - launch_cost,
-        "market_share": market_share
-    })
+        # Calculate revenue, cost, profit based on price, quality, market
+        true_vals = TRUE_MARKET_VALUES.get(market)
+        if not true_vals:
+            return jsonify({"error": "Invalid market."}), 400
+
+        #formula - UPDATE WITH NEW FORMULA FROM PROF
+        demand = true_vals["demand"]
+        revenue = max(0, (price * 0.5 + quality * 0.5) * demand / 100)
+        cost = launch_cost + price * 0.1 + quality * 0.05
+        profit = revenue - cost
+        market_share = revenue / (demand * 1.5) 
+
+        launch = ExperimentLaunch(
+            user_id=user_id,
+            round=round_num,
+            market=market,
+            price=price,
+            quality=quality,
+            revenue=revenue,
+            cost=cost,
+            profit=profit,
+            market_share=market_share,
+            timestamp=datetime.utcnow()
+        )
+        db.session.add(launch)
+        
+        history_entry = ExperimentHistory(
+            user_id=user_id,
+            round=round_num,
+            action_type='product_launch',
+            market=market,
+            price=price,
+            quality=quality,
+            revenue=revenue,
+            cost=cost,
+            profit=profit,
+            market_share=market_share,
+            tokens_spent=launch_cost,
+            timestamp=datetime.utcnow()
+        )
+        db.session.add(history_entry)
+        
+        db.session.commit()
+
+        return jsonify({
+            "revenue": revenue,
+            "cost": cost,
+            "net_profit": profit,
+            "tokens_remaining": tokens_remaining - launch_cost,
+            "market_share": market_share
+        })
 
 @experiment_bp.route("/api/experiment/status", methods=["GET"])
 @token_required
@@ -248,18 +370,21 @@ def experiment_status():
         last_signal = db.session.query(db.func.max(ExperimentSignal.round)).filter_by(user_id=user_id).scalar()
         last_launch = db.session.query(db.func.max(ExperimentLaunch.round)).filter_by(user_id=user_id).scalar()
         round_num = max(last_signal or 0, last_launch or 0, 1)
-    
-    # Calculate remaining tokens using helper function
+
     tokens_remaining = calculate_remaining_tokens(user_id)
 
-    # Get subscription tokens
     subscription = ExperimentSubscriptionTokens.query.filter_by(user_id=user_id).first()
     subscription_tokens = subscription.subscription_tokens if subscription else 0
+
+    # Check if user has submitted an equity plan
+    equity_plan = ExperimentEquityPlan.query.filter_by(user_id=user_id).first()
+    equity_plan_submitted = equity_plan is not None
 
     # Get signals bought this round
     signals = ExperimentSignal.query.filter_by(user_id=user_id, round=round_num).all()
     signals_data = [{
         "signal_type": s.signal_type,
+        "market": s.market,
         "low": s.signal_low,
         "high": s.signal_high,
         "cost": s.cost
@@ -320,6 +445,7 @@ def experiment_status():
         "user_id": user_id,
         "tokens_remaining": tokens_remaining,
         "subscription_tokens": subscription_tokens,
+        "equity_plan_submitted": equity_plan_submitted,
         "signals": signals_data,
         "launch": launch_data,
         "history": history_data,
@@ -339,7 +465,6 @@ def equity_plan():
     if not percentage or not isinstance(percentage, int) or percentage < 5 or percentage > 50:
         return jsonify({"error": "Percentage must be an integer between 5 and 50."}), 400
 
-    # Check if user already has an equity plan
     existing_plan = ExperimentEquityPlan.query.filter_by(user_id=user_id).first()
     if existing_plan:
         return jsonify({"error": "Equity plan already submitted."}), 400
@@ -348,7 +473,7 @@ def equity_plan():
     tokens_earned = percentage
 
     # Get current round
-    current_round = 1  # Default to round 1
+    current_round = 1  
     last_signal = db.session.query(db.func.max(ExperimentSignal.round)).filter_by(user_id=user_id).scalar()
     last_launch = db.session.query(db.func.max(ExperimentLaunch.round)).filter_by(user_id=user_id).scalar()
     if last_signal or last_launch:
@@ -362,7 +487,7 @@ def equity_plan():
     )
     db.session.add(equity_plan)
     
-    # Add entry to ExperimentHistory with more details
+
     history_entry = ExperimentHistory(
         user_id=user_id,
         round=current_round,
@@ -493,7 +618,7 @@ def buy_subscription():
         user_id=user_id,
         round=current_round,
         action_type='sub_purchase',
-        tokens_spent=0,  # No tokens spent, only earned
+        tokens_spent=0,  
         timestamp=datetime.utcnow()
     )
     db.session.add(history_entry)
