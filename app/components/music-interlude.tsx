@@ -1,6 +1,5 @@
 'use client';
 
-import { on } from 'events';
 import { useEffect, useState, useRef } from 'react';
 
 type MusicInterludeProps = {
