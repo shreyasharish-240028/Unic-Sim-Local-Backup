@@ -132,7 +132,7 @@ export default function VidQuiz(){
                 </div>
             </div>
 
-            <div className="lg:w-1/3 w-full bg-gray-100 rounded-xl p-4 overflow-y-auto h-full lg:mt-12">
+            <div className="lg:w-1/3 w-full bg-indigo-100 rounded-xl p-4 overflow-y-auto h-full lg:mt-12">
                 <h2 className="text-xl font-semibold mb-3">
                     Transcript
                 </h2>
