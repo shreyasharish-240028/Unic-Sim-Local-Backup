@@ -15,7 +15,7 @@ def generate_signal_range(true_value: float, count: int, base_spread: float = 6.
 
 
 def calculate_remaining_tokens(user_id: int) -> int:
-    """Calculate remaining tokens across all rounds for a user"""
+
     total_tokens_used_signals = db.session.query(db.func.sum(SandboxSignal.cost)).filter_by(
         user_id=user_id
     ).scalar() or 0
@@ -60,7 +60,7 @@ def buy_signal():
         return jsonify({"error": "Missing required fields."}), 400
 
     
-    # Count signals paid with regular tokens in this round (for cost calculation)
+    # Count signals paid with regular tokens in this round 
     # Only count signals where cost > 0 (paid with regular tokens)
     previous_signals_with_regular_tokens = SandboxSignal.query.filter_by(
         user_id=user_id,
@@ -155,23 +155,45 @@ def launch_product():
     price = data.get("price")
     quality = data.get("quality")
 
+    price_a = data.get("price_a")
+    quality_a = data.get("quality_a")
+    price_b = data.get("price_b")
+    quality_b = data.get("quality_b")
+
     user_id = g.user.get('user', {}).get('id')
     if not user_id:
         return jsonify({"error": "User ID not found."}), 400
 
-    if not all([round_num, market, price is not None, quality is not None]):
-        return jsonify({"error": "Missing required fields."}), 400
-
     # Check if already launched this round
-    existing_launch = SandboxLaunch.query.filter_by(
+    existing_launches = SandboxLaunch.query.filter_by(
         user_id=user_id, round=round_num
-    ).first()
-    if existing_launch:
-        return jsonify({"error": "Already launched this round."}), 400
+    ).count()
+    
+    if market == "Market A and B":
+        # For dual market, check if there are already 2 launches
+        if existing_launches >= 2:
+            return jsonify({"error": "Already launched this round."}), 400
+    else:
+        # For single market, check if there are any existing launches
+        if existing_launches > 0:
+            return jsonify({"error": "Already launched this round."}), 400
 
-    # Calculate remaining tokens
+
     tokens_remaining = calculate_remaining_tokens(user_id)
-    launch_cost = 2  
+    
+
+    if market == "Market A and B":
+        launch_cost = 4
+        
+        # Validate dual market data
+        if not all([round_num, price_a is not None, quality_a is not None, price_b is not None, quality_b is not None]):
+            return jsonify({"error": "Missing required fields for dual market launch."}), 400
+    else:
+        launch_cost = 2
+        
+        # Validate single market data
+        if not all([round_num, market, price is not None, quality is not None]):
+            return jsonify({"error": "Missing required fields."}), 400
 
     if tokens_remaining < launch_cost:
         return jsonify({
@@ -180,57 +202,168 @@ def launch_product():
             "available": tokens_remaining
         }), 400
 
-    # Calculate revenue, cost, profit based on price, quality, market
-    true_vals = TRUE_MARKET_VALUES.get(market)
-    if not true_vals:
-        return jsonify({"error": "Invalid market."}), 400
+    if market == "Market A and B":
+        # Handle dual market launch
+        results = []
+        total_revenue = 0
+        total_cost = 0
+        total_profit = 0
+        total_market_share = 0
+        
+        # Launch in Market A
+        true_vals_a = TRUE_MARKET_VALUES.get("Market A")
+        if not true_vals_a:
+            return jsonify({"error": "Invalid market configuration."}), 400
+            
+        demand_a = true_vals_a["demand"]
+        revenue_a = max(0, (price_a * 0.5 + quality_a * 0.5) * demand_a / 100)
+        cost_a = 1 + price_a * 0.1 + quality_a * 0.05  # 1 token cost per market
+        profit_a = revenue_a - cost_a
+        market_share_a = revenue_a / (demand_a * 1.5)
+        
+        launch_a = SandboxLaunch(
+            user_id=user_id,
+            round=round_num,
+            market="Market A",
+            price=price_a,
+            quality=quality_a,
+            revenue=revenue_a,
+            cost=cost_a,
+            profit=profit_a,
+            market_share=market_share_a,
+            timestamp=datetime.utcnow()
+        )
+        db.session.add(launch_a)
+        
+        # Launch in Market B
+        true_vals_b = TRUE_MARKET_VALUES.get("Market B")
+        if not true_vals_b:
+            return jsonify({"error": "Invalid market configuration."}), 400
+            
+        demand_b = true_vals_b["demand"]
+        revenue_b = max(0, (price_b * 0.5 + quality_b * 0.5) * demand_b / 100)
+        cost_b = 1 + price_b * 0.1 + quality_b * 0.05  
+        profit_b = revenue_b - cost_b
+        market_share_b = revenue_b / (demand_b * 1.5)
+        
+        launch_b = SandboxLaunch(
+            user_id=user_id,
+            round=round_num,
+            market="Market B",
+            price=price_b,
+            quality=quality_b,
+            revenue=revenue_b,
+            cost=cost_b,
+            profit=profit_b,
+            market_share=market_share_b,
+            timestamp=datetime.utcnow()
+        )
+        db.session.add(launch_b)
+        
+        # Calculate totals
+        total_revenue = revenue_a + revenue_b
+        total_cost = cost_a + cost_b
+        total_profit = profit_a + profit_b
+        total_market_share = market_share_a + market_share_b
+        
+        # Add history entry for dual market launch
+        history_entry = SandboxHistory(
+            user_id=user_id,
+            round=round_num,
+            action_type='product_launch',
+            market="Market A and B",
+            price=price_a,  
+            quality=quality_a,
+            revenue=total_revenue,
+            cost=total_cost,
+            profit=total_profit,
+            market_share=total_market_share,
+            tokens_spent=launch_cost,
+            timestamp=datetime.utcnow()
+        )
+        db.session.add(history_entry)
+        
+        results = [
+            {
+                "market": "Market A",
+                "revenue": revenue_a,
+                "cost": cost_a,
+                "profit": profit_a,
+                "market_share": market_share_a
+            },
+            {
+                "market": "Market B", 
+                "revenue": revenue_b,
+                "cost": cost_b,
+                "profit": profit_b,
+                "market_share": market_share_b
+            }
+        ]
+        
+    else:
+        # Handle single market launch (existing logic)
+        true_vals = TRUE_MARKET_VALUES.get(market)
+        if not true_vals:
+            return jsonify({"error": "Invalid market."}), 400
 
-    #formula
-    demand = true_vals["demand"]
-    revenue = max(0, (price * 0.5 + quality * 0.5) * demand / 100)
-    cost = launch_cost + price * 0.1 + quality * 0.05
-    profit = revenue - cost
-    market_share = revenue / (demand * 1.5) 
+        demand = true_vals["demand"]
+        revenue = max(0, (price * 0.5 + quality * 0.5) * demand / 100)
+        cost = launch_cost + price * 0.1 + quality * 0.05
+        profit = revenue - cost
+        market_share = revenue / (demand * 1.5)
 
-
-    launch = SandboxLaunch(
-        user_id=user_id,
-        round=round_num,
-        market=market,
-        price=price,
-        quality=quality,
-        revenue=revenue,
-        cost=cost,
-        profit=profit,
-        market_share=market_share,
-        timestamp=datetime.utcnow()
-    )
-    db.session.add(launch)
-    
-    history_entry = SandboxHistory(
-        user_id=user_id,
-        round=round_num,
-        action_type='product_launch',
-        market=market,
-        price=price,
-        quality=quality,
-        revenue=revenue,
-        cost=cost,
-        profit=profit,
-        market_share=market_share,
-        tokens_spent=launch_cost,
-        timestamp=datetime.utcnow()
-    )
-    db.session.add(history_entry)
+        launch = SandboxLaunch(
+            user_id=user_id,
+            round=round_num,
+            market=market,
+            price=price,
+            quality=quality,
+            revenue=revenue,
+            cost=cost,
+            profit=profit,
+            market_share=market_share,
+            timestamp=datetime.utcnow()
+        )
+        db.session.add(launch)
+        
+        history_entry = SandboxHistory(
+            user_id=user_id,
+            round=round_num,
+            action_type='product_launch',
+            market=market,
+            price=price,
+            quality=quality,
+            revenue=revenue,
+            cost=cost,
+            profit=profit,
+            market_share=market_share,
+            tokens_spent=launch_cost,
+            timestamp=datetime.utcnow()
+        )
+        db.session.add(history_entry)
+        
+        total_revenue = revenue
+        total_cost = cost
+        total_profit = profit
+        total_market_share = market_share
+        
+        results = [{
+            "market": market,
+            "revenue": revenue,
+            "cost": cost,
+            "profit": profit,
+            "market_share": market_share
+        }]
     
     db.session.commit()
 
     return jsonify({
-        "revenue": revenue,
-        "cost": cost,
-        "net_profit": profit,
+        "results": results,
+        "total_revenue": total_revenue,
+        "total_cost": total_cost,
+        "total_profit": total_profit,
         "tokens_remaining": tokens_remaining - launch_cost,
-        "market_share": market_share
+        "total_market_share": total_market_share
     })
 
 @sandbox_bp.route("/api/sandbox/status", methods=["GET"])
@@ -240,7 +373,6 @@ def sandbox_status():
     if not user_id:
         return jsonify({"error": "User ID not found."}), 400
 
-    # Get round from query string, or determine current round automatically
     round_num = request.args.get("round", type=int)
     
     if not round_num:
@@ -254,30 +386,54 @@ def sandbox_status():
     subscription = SandBoxSubscriptionTokens.query.filter_by(user_id=user_id).first()
     subscription_tokens = subscription.subscription_tokens if subscription else 0
 
+    # Check if user has submitted an equity plan
+    equity_plan = EquityPlan.query.filter_by(user_id=user_id).first()
+    equity_plan_submitted = equity_plan is not None
+
     # Get signals bought this round
     signals = SandboxSignal.query.filter_by(user_id=user_id, round=round_num).all()
     signals_data = [{
         "signal_type": s.signal_type,
+        "market": s.market,
         "low": s.signal_low,
         "high": s.signal_high,
         "cost": s.cost
     } for s in signals]
 
     launch_data = None
-    launch_record = SandboxLaunch.query.filter_by(user_id=user_id, round=round_num).first()
-    if launch_record:
-        launch_data = {
-            "market": launch_record.market,
-            "price": launch_record.price,
-            "quality": launch_record.quality,
-            "revenue": launch_record.revenue,
-            "cost": launch_record.cost,
-            "profit": launch_record.profit,
-            "market_share": launch_record.market_share,
-            "timestamp": launch_record.timestamp.isoformat()
-        }
+    launch_records = SandboxLaunch.query.filter_by(user_id=user_id, round=round_num).all()
+    if launch_records:
+        if len(launch_records) == 1:
+            # Single market launch
+            launch_record = launch_records[0]
+            launch_data = {
+                "market": launch_record.market,
+                "price": launch_record.price,
+                "quality": launch_record.quality,
+                "revenue": launch_record.revenue,
+                "cost": launch_record.cost,
+                "profit": launch_record.profit,
+                "market_share": launch_record.market_share,
+                "timestamp": launch_record.timestamp.isoformat()
+            }
+        else:
+            # Dual market launch - aggregate the data
+            total_revenue = sum(l.revenue for l in launch_records)
+            total_cost = sum(l.cost for l in launch_records)
+            total_profit = sum(l.profit for l in launch_records)
+            total_market_share = sum(l.market_share for l in launch_records)
+            
+            launch_data = {
+                "market": "Market A and B",
+                "price": launch_records[0].price,  
+                "quality": launch_records[0].quality,
+                "revenue": total_revenue,
+                "cost": total_cost,
+                "profit": total_profit,
+                "market_share": total_market_share,
+                "timestamp": launch_records[0].timestamp.isoformat()
+            }
 
-    # Get history for all rounds in chronological order
     history = SandboxHistory.query.filter_by(user_id=user_id).order_by(SandboxHistory.timestamp.asc()).all()
     history_data = []
     
@@ -318,6 +474,7 @@ def sandbox_status():
         "user_id": user_id,
         "tokens_remaining": tokens_remaining,
         "subscription_tokens": subscription_tokens,
+        "equity_plan_submitted": equity_plan_submitted,
         "signals": signals_data,
         "launch": launch_data,
         "history": history_data,
@@ -398,7 +555,22 @@ def simulation_summary():
     total_revenue = sum(launch.revenue for launch in launches)
     total_cost = sum(launch.cost for launch in launches)
     total_profit = sum(launch.profit for launch in launches)
-    total_tokens_spent_launches = total_launches * 2  # Each launch costs 2 tokens
+    
+
+    launches_by_round = {}
+    for launch in launches:
+        if launch.round not in launches_by_round:
+            launches_by_round[launch.round] = []
+        launches_by_round[launch.round].append(launch)
+    
+    total_tokens_spent_launches = 0
+    for round_launches in launches_by_round.values():
+        if len(round_launches) == 2:
+            # Dual market launch - cost 4 tokens
+            total_tokens_spent_launches += 4
+        else:
+            # Single market launch - cost 2 tokens
+            total_tokens_spent_launches += 2
 
     # Get equity plan if exists
     equity_plan = EquityPlan.query.filter_by(user_id=user_id).first()
@@ -501,12 +673,11 @@ def buy_subscription():
     if last_signal or last_launch:
         current_round = max(last_signal or 0, last_launch or 0, 1)
 
-    # Add entry to SandboxHistory with plan details
     history_entry = SandboxHistory(
         user_id=user_id,
         round=current_round,
         action_type='sub_purchase',
-        tokens_spent=0,  # No tokens spent, only earned
+        tokens_spent=0,  
         timestamp=datetime.utcnow()
     )
     db.session.add(history_entry)
