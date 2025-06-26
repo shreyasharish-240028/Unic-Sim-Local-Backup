@@ -51,7 +51,8 @@ export default function MusicInterlude({ onContinue, audioSrc }: MusicInterludeP
       {isDone && (
         <button
           onClick={onContinue}
-          className="mt-4 bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition"
+          className="mt-4 bg-black text-white px-6 py-2 rounded-lg border border-transparent hover:border-black hover:border-1 hover:bg-white hover:text-black transition cursor-pointer"
+
         >
           Continue
         </button>

@@ -1,15 +1,21 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import axios from 'axios';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Select, SelectTrigger, SelectContent, SelectItem, SelectValue } from '@/components/ui/select';
+import RequireAuth from '../components/require-auth';
 
-const serverUrl = process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:5001/api';
 
-const CountrySelect = dynamic(() => import('../components/CountrySelect'), {
+const CountrySelect = dynamic(() => import('../components/country-selection'), {
   ssr: false,
 });
+
+const serverUrl = process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:5001/api';
 
 type FormState = {
   age: string;
@@ -42,278 +48,119 @@ export default function SurveyPage() {
   });
 
   const [submitted, setSubmitted] = useState(false);
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
-
-
-  useEffect(() => {
-    const checkLogin = async () => {
-      try {
-        const serverURL = process.env.NEXT_PUBLIC_SERVER_URL;
-        await axios.get(`${serverURL}/check-session`, {
-          withCredentials: true,
-        });
-        setIsLoggedIn(true);
-      } catch {
-        router.push('/login');
-      }
-    };
-    checkLogin();
-  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitted(false);
 
-    try {
+    const missingFields = Object.entries(form).filter(([_, value]) => value.trim() === '');
+    if (missingFields.length > 0) {
+      alert('Please complete all questions before submitting the survey.');
+      return;
+    }
 
-      const response = await axios.post(`${serverUrl}/survey`,
-        form,
-        {
-          withCredentials: true,
-          headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json',
-          },
-        }
-      );
+    try {
+      await axios.post(`${serverUrl}/survey`, form, {
+        withCredentials: true,
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+      });
       setSubmitted(true);
+      router.push('/risk-aversion');
     } catch (err) {
       if (axios.isAxiosError(err) && err.response?.status === 401) {
         alert('Session expired. Please log in again.');
-        router.push('/login'); // Redirect to login
+        router.push('/login');
       } else {
         alert('Error submitting survey: ' + (err as Error).message);
-        }
+      }
     }
   };
 
-  if (submitted) {
-    return <p className="p-4 text-green-600">Thank you for completing the survey</p>;
-  }
-  
-  if (!isLoggedIn) {
-    return <p>Redirecting to login...</p>;
-  }
+  if (submitted) return <p className="p-4 text-green-600">Thank you for completing the survey</p>;
+
+  const renderSelect = (
+    label: string,
+    value: string,
+    onChange: (val: string) => void,
+    options: string[],
+    placeholder: string
+  ) => (
+    <div className="space-y-1">
+      <Label>{label}</Label>
+      <Select value={value} onValueChange={onChange}>
+        <SelectTrigger className="w-full mt-2">
+          <SelectValue placeholder={placeholder} />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((option) => (
+            <SelectItem key={option} value={option}>
+              {option}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+
+  const renderRadioGroup = (label: string, name: keyof FormState, options: string[]) => (
+  <div className="space-y-1">
+    <Label>{label}</Label>
+    <div className="mt-2">
+      <RadioGroup value={form[name]} onValueChange={(val) => setForm({ ...form, [name]: val })}>
+        {options.map((option) => (
+          <div key={option} className="flex items-center space-x-2">
+            <RadioGroupItem value={option} id={`${name}-${option}`} />
+            <Label htmlFor={`${name}-${option}`}>{option}</Label>
+          </div>
+        ))}
+      </RadioGroup>
+    </div>
+  </div>
+);
 
   return (
-    <div className="p-4 max-w-md mx-auto">
-      <h2 className="text-xl font-bold mb-4">Survey</h2>
-      <form onSubmit={handleSubmit} className="space-y-4">
-        {/* Age dropdown */}
-        <div>
-          <label className="block mb-1">Age</label>
-          <select
-            className="w-full border p-2"
-            value={form.age}
-            onChange={(e) => setForm({ ...form, age: e.target.value })}
-            required
-          >
-            <option value="">Select age range</option>
-            <option value="18-24">18-24</option>
-            <option value="25-34">25-34</option>
-            <option value="35-44">35-44</option>
-            <option value="45-54">45-54</option>
-            <option value="55-64">55-64</option>
-            <option value="65-100">65-100</option>
-          </select>
-        </div>
+    <RequireAuth>
+      <div className="p-4 max-w-xl mx-auto">
+        <h2 className="text-2xl font-semibold mb-6 text-center mb-12">Survey</h2>
+        <form onSubmit={handleSubmit} className="space-y-6">
+          {renderSelect('Age', form.age, (val) => setForm({ ...form, age: val }), ['18-24', '25-34', '35-44', '45-54', '55-64', '65-100'], 'Select age range')}
 
-        {/* Gender Radio Buttons */}
-        <div>
-          <label className="block mb-1">Gender</label>
-          <div className="flex gap-4">
-            {['Male', 'Female', 'Non-binary'].map((genderOption) => (
-              <label key={genderOption} className="flex items-center gap-1">
-                <input
-                  type="radio"
-                  name="gender"
-                  value={genderOption}
-                  checked={form.gender === genderOption}
-                  onChange={() => setForm({ ...form, gender: genderOption })}
-                  required
-                />
-                {genderOption}
-              </label>
-            ))}
+          {renderRadioGroup('Gender', 'gender', ['Male', 'Female', 'Non-binary'])}
+
+          {/* Wrap CountrySelect in div to apply width */}
+          <div className="w-full max-w-xl">
+            <CountrySelect
+              value={form.country}
+              onChange={(val) => setForm({ ...form, country: val })}
+            />
           </div>
-        </div>
 
-        {/* Country Select */}
-        <CountrySelect
-            value={form.country}
-            onChange={(val) => setForm({ ...form, country: val })}
-        />
+          {renderSelect('Highest Completed Education Level', form.education_level, (val) => setForm({ ...form, education_level: val }), ['High School', 'Associate Degree', "Bachelor's Degree", "Master's Degree", 'Doctorate', 'Other'], 'Select education level')}
 
-        {/* Education Level Select */}
-        <div>
-            <label className="block mb-1">Highest Completed Education Level</label>
-            <select
-              className="w-full border p-2"
-              value={form.education_level}
-              onChange={(e) => setForm({ ...form, education_level: e.target.value })}
-              required
-            >
-                <option value="">Select education level</option>
-                <option value="High School">High School</option>
-                <option value="Associate Degree">Associate Degree</option>
-                <option value="Bachelor's Degree">Bachelor's Degree</option>
-                <option value="Master's Degree">Master's Degree</option>
-                <option value="Doctorate">Doctorate</option>
-                <option value="Other">Other</option>
-            </select>
-        </div>
+          {renderSelect('Which field best describes your current or most recent area of study/work?', form.experience_field, (val) => setForm({ ...form, experience_field: val }), ['Business or Management', 'Engineering or Technology', 'Computer Science or Data Science', 'Social Science', 'Natural Science', 'Arts or Humanities', 'Other'], 'Select field of experience')}
 
-        {/* Experience Field Select */}
-        <div>
-            <label className="block mb-1">Which field best describes your current or most recent area of study/work?</label>
-            <select
-                className="w-full border p-2"
-                value={form.experience_field}
-                onChange={(e) => setForm({ ...form, experience_field: e.target.value })}
-                required
-            >
-                <option value="">Select field of experience</option>
-                <option value="Business or Management">Business or Management</option>
-                <option value="Engineering or Technology">Engineering or Technology</option>
-                <option value="Computer Science or Data Science">Computer Science or Data Science</option>
-                <option value="Social Science">Social Science</option>
-                <option value="Natural Science">Natural Science</option>
-                <option value="Arts or Humanities">Arts or Humanities</option>
-                <option value="Other">Other</option>
-          </select>
-        </div>
+          {renderRadioGroup('Are you a STEM student (Science, Technology, Engineering, or Mathematics)?', 'STEM', ['Yes', 'No'])}
 
-        {/* STEM Background Radio Buttons */}
-        <div>
-          <label className="block mb-1">Do you consider yourself a STEM student (Science, Technology, Engineering, or Mathematics)?</label>
-          <div className="flex gap-4">
-            {['Yes', 'No'].map((option) => (
-              <label key={option} className="flex items-center gap-1">
-                <input
-                  type="radio"
-                  name="STEM"
-                  value={option}
-                  checked={form.STEM === option}
-                  onChange={() => setForm({ ...form, STEM: option })}
-                  required
-                />
-                {option}
-              </label>
-            ))}
+          {renderRadioGroup('Have you taken any formal courses related to entrepreneurship, innovation,or business strategy?', 'taken_ENTP_course', ['Yes', 'No'])}
+
+          {renderRadioGroup('Have you participated in any business incubator, accelerator, or startup competition?', 'participated_competition', ['Yes', 'No'])}
+
+          {renderRadioGroup('Have you ever started or managed a business (including side-projects or startups)?', 'started_managed_business', ['Yes', 'No'])}
+
+          {renderRadioGroup('How comfortable are you making decisions when the outcome is uncertain?', 'decision_comfort_under_uncertainty', ['Very Comfortable', 'Somewhat Comfortable', 'Neutral', 'Somewhat Uncomfortable', 'Very Uncomfortable'])}
+
+          {renderRadioGroup('Have you ever sought expert advice or mentorship before making a business related decision?', 'sought_expert_business_advice', ['Yes', 'No'])}
+
+          <div>
+            <Button type="submit" className="w-full">
+              Submit Survey
+            </Button>
           </div>
-        </div>
-
-        {/* Taken Entrepreneurship Course Radio Buttons */}
-        <div>
-          <label className="block mb-1">Have you taken any formal courses related to entrepreneurship, innovation, or business strategy?</label>
-          <div className="flex gap-4">
-            {['Yes', 'No'].map((option) => (
-              <label key={option} className="flex items-center gap-1">
-                <input
-                  type="radio"
-                  name="taken_ENTP_course"
-                  value={option}
-                  checked={form.taken_ENTP_course === option}
-                  onChange={() => setForm({ ...form, taken_ENTP_course: option })}
-                  required
-                />
-                {option}
-              </label>
-            ))}
-          </div>
-        </div>
-
-        {/* Participated in Competition Radio Buttons */}
-        <div>
-          <label className="block mb-1">Have you participated in any business incubator, accelerator, or startup competition?</label>
-          <div className="flex gap-4">
-            {['Yes', 'No'].map((option) => (
-              <label key={option} className="flex items-center gap-1">
-                <input
-                  type="radio"
-                  name="participated_competition"
-                  value={option}
-                  checked={form.participated_competition === option}
-                  onChange={() => setForm({ ...form, participated_competition: option })}
-                  required
-                />
-                {option}
-              </label>
-            ))}
-          </div>
-        </div>
-
-        {/* Started or Managed Business Radio Buttons */}
-        <div>
-          <label className="block mb-1">Have you ever started or managed a business (including side-projects or startups)?</label>
-          <div className="flex gap-4">
-            {['Yes', 'No'].map((option) => (    
-              <label key={option} className="flex items-center gap-1">
-                <input
-                  type="radio"
-                  name="started_managed_business"
-                  value={option}
-                  checked={form.started_managed_business === option}
-                  onChange={() => setForm({ ...form, started_managed_business: option })}
-                  required
-                />
-                {option}
-              </label>
-            ))}
-          </div>
-        </div>
-
-        {/* Decision Comfort Under Uncertainty Radio Buttons */}
-        <div>
-          <label className="block mb-1">How comfortable are you making decisions when the outcome is uncertain?</label>
-          <div className="flex gap-4">
-            {['Very Comfortable', 'Somewhat Comfortable', 'Neutral', 'Somewhat Uncomfortable', 'Very Uncomfortable'].map((option) => (
-              <label key={option} className="flex items-center gap-1">
-                <input
-                  type="radio"
-                  name="decision_comfort_under_uncertainty"
-                  value={option}
-                  checked={form.decision_comfort_under_uncertainty === option}
-                  onChange={() => setForm({ ...form, decision_comfort_under_uncertainty: option })}
-                  required
-                />
-                {option}
-              </label>
-            ))}
-          </div>
-        </div>
-
-        {/* Sought Expert Business Advice Radio Buttons */}
-        <div>
-          <label className="block mb-1">Have you ever sought expert advice or mentorship before making a business-related decision?</label>
-          <div className="flex gap-4">
-            {['Yes', 'No'].map((option) => (
-              <label key={option} className="flex items-center gap-1">
-                <input
-                  type="radio"
-                  name="sought_expert_business_advice"
-                  value={option}
-                  checked={form.sought_expert_business_advice === option}
-                  onChange={() => setForm({ ...form, sought_expert_business_advice: option })}
-                  required
-                />
-                {option}
-              </label>
-            ))}
-          </div>
-        </div>
-
-
-        {/* Submit button */}
-        <div>
-          <button
-            type="submit"
-            className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded"
-          >
-            Submit Survey
-          </button>
-        </div>
-      </form>
-    </div>
+        </form>
+      </div>
+    </RequireAuth>
   );
 }

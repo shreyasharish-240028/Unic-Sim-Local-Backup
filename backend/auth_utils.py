@@ -8,6 +8,10 @@ from flask import g
 def token_required(f):
     @wraps(f)
     def decorated(*args, **kwargs):
+        # Allow OPTIONS requests to pass through for CORS preflight
+        if request.method == 'OPTIONS':
+            return f(*args, **kwargs)
+
         token = request.cookies.get('access_token')
         if not token:
             return jsonify({'message': 'Token is missing'}), 401
