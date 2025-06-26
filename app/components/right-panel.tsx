@@ -3,9 +3,11 @@
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import React from "react";
 
 interface Signal {
   signal_type: string;
+  market: string;
   low: number;
   high: number;
   cost: number;
@@ -35,6 +37,8 @@ interface RightPanelProps {
   hasLaunched: boolean;
   actionsTaken: string[];
   summaryRoute?: string;
+  disabled?: boolean;
+  totalProfit: number;
 }
 
 export default function RightPanel({
@@ -44,14 +48,15 @@ export default function RightPanel({
   currentRound,
   totalRounds,
   signals,
-  launch,
   onNextRound,
   canProceed,
-  hasLaunched,
   actionsTaken,
   summaryRoute = "/sandbox-summary",
+  disabled = false,
+  totalProfit,
 }: RightPanelProps) {
   const [isLoading, setIsLoading] = useState(false);
+  const [showFullHistory, setShowFullHistory] = useState(false);
   const router = useRouter();
   
   const isFinalRound = currentRound === totalRounds;
@@ -60,7 +65,7 @@ export default function RightPanel({
   const handleFinishSimulation = async () => {
     setIsLoading(true);
     try {
-      // Navigate to the summary page
+      
       router.push(summaryRoute);
     } catch (error) {
       console.error('Error navigating to summary:', error);
@@ -69,61 +74,164 @@ export default function RightPanel({
     }
   };
 
-  return (
-    <div className="p-4 w-full md:w-1/3">
-      <h2 className="text-xl font-semibold mb-4">Round {currentRound} Summary</h2>
+  // Parse actions to determine which round they belong to
+  const parseActionRound = (action: string): number => {
+    const match = action.match(/Round (\d+):/);
+    return match ? parseInt(match[1]) : 0;
+  };
 
-      <div className="mb-4 space-y-1 text-sm text-gray-700 dark:text-white">
+  // Filter actions to show only current and previous round by default
+  const getVisibleActions = () => {
+    if (showFullHistory) {
+      return actionsTaken;
+    }
+    
+    return actionsTaken.filter(action => {
+      const actionRound = parseActionRound(action);
+      return actionRound === currentRound || actionRound === currentRound - 1;
+    });
+  };
+
+  const visibleActions = getVisibleActions();
+  const hasMoreHistory = actionsTaken.length > visibleActions.length;
+
+  return (
+    <div className="relative p-6 w-full h-full bg-gray-50 dark:bg-gray-800">
+      {disabled && (
+        <div className="absolute inset-0 bg-gray-200 bg-opacity-60 z-10 flex items-center justify-center">
+          <span className="text-lg font-semibold text-gray-500">Complete signal selection to continue</span>
+        </div>
+      )}
+      <h2 className="text-2xl font-bold mb-6 text-gray-800 dark:text-white">Round {currentRound} Summary</h2>
+
+      <div className="mb-6 space-y-2 text-sm text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-900 p-4 rounded-lg shadow-sm">
         <p><strong>Tokens Remaining:</strong> {tokensRemaining}</p>
         {isEvenUserId && (
           <p><strong>Subscription Tokens:</strong> {subscriptionTokens}</p>
         )}
         <p><strong>Rounds:</strong> {currentRound} / {totalRounds}</p>
+        <p><strong>Profit:</strong> {totalProfit.toFixed(2)}</p>
       </div>
 
-      {/* <div className="mb-6">
-        <h3 className="text-sm font-medium mb-2">Launch Summary</h3>
-        {launch ? (
-          <div className="text-sm text-gray-700 space-y-1">
-            <p><strong>Market:</strong> {launch.market}</p>
-            <p><strong>Price:</strong> {launch.price}</p>
-            <p><strong>Quality:</strong> {launch.quality}</p>
-            <p><strong>Revenue:</strong> {launch.revenue.toFixed(2)}</p>
-            <p><strong>Cost:</strong> {launch.cost.toFixed(2)}</p>
-            <p><strong>Profit:</strong> {launch.profit.toFixed(2)}</p>
-            <p><strong>Market Share:</strong> {(launch.market_share * 100).toFixed(1)}%</p>
+      <div className="mb-6">
+        <h3 className="text-lg font-semibold mb-3 text-gray-800 dark:text-white">Signals Purchased</h3>
+        {signals.length > 0 ? (
+          <div className="overflow-x-auto bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700">
+            <table className="w-full text-xs border-collapse">
+              <thead>
+                <tr className="bg-gray-100 dark:bg-gray-800">
+                  <th className="border-b border-gray-200 dark:border-gray-700 px-2 py-2 text-left font-semibold text-gray-700 dark:text-gray-300">Market</th>
+                  <th className="border-b border-gray-200 dark:border-gray-700 px-2 py-2 text-left font-semibold text-gray-700 dark:text-gray-300">Signal Type</th>
+                  <th className="border-b border-gray-200 dark:border-gray-700 px-2 py-2 text-left font-semibold text-gray-700 dark:text-gray-300">Range</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(() => {
+                  // Get latest signal for each type in a market
+                  const getLatestSignalsByType = (signals: Signal[]) => {
+                    const latestByType: { [type: string]: Signal } = {};
+                    // Iterate in reverse to get the latest occurrence
+                    for (let i = signals.length - 1; i >= 0; i--) {
+                      const s = signals[i];
+                      if (!latestByType[s.signal_type]) {
+                        latestByType[s.signal_type] = s;
+                      }
+                    }
+                    // Sort by type: price, quality, demand
+                    const typeOrder = { 'price': 1, 'quality': 2, 'demand': 3 };
+                    return Object.values(latestByType).sort((a, b) => {
+                      const aOrder = typeOrder[a.signal_type as keyof typeof typeOrder] || 4;
+                      const bOrder = typeOrder[b.signal_type as keyof typeof typeOrder] || 4;
+                      return aOrder - bOrder;
+                    });
+                  };
+
+                  const marketASignals = getLatestSignalsByType(signals.filter(s => s.market === "Market A"));
+                  const marketBSignals = getLatestSignalsByType(signals.filter(s => s.market === "Market B"));
+
+                  const rows: React.JSX.Element[] = [];
+
+                  // Add Market A signals
+                  marketASignals.forEach((signal, index) => {
+                    rows.push(
+                      <tr key={`marketA-${signal.signal_type}`} className="hover:bg-gray-50 dark:hover:bg-gray-800">
+                        <td className="border-b border-gray-100 dark:border-gray-700 px-2 py-1 font-medium text-gray-900 dark:text-white">Market A</td>
+                        <td className="border-b border-gray-100 dark:border-gray-700 px-2 py-1 capitalize text-gray-700 dark:text-gray-300">{signal.signal_type}</td>
+                        <td className="border-b border-gray-100 dark:border-gray-700 px-2 py-1 text-gray-700 dark:text-gray-300">
+                          [{signal.low?.toFixed(2) || 'N/A'} - {signal.high?.toFixed(2) || 'N/A'}]
+                        </td>
+                      </tr>
+                    );
+                  });
+
+                  // Add Market B signals
+                  marketBSignals.forEach((signal, index) => {
+                    rows.push(
+                      <tr key={`marketB-${signal.signal_type}`} className="hover:bg-gray-50 dark:hover:bg-gray-800">
+                        <td className="border-b border-gray-100 dark:border-gray-700 px-2 py-1 font-medium text-gray-900 dark:text-white">Market B</td>
+                        <td className="border-b border-gray-100 dark:border-gray-700 px-2 py-1 capitalize text-gray-700 dark:text-gray-300">{signal.signal_type}</td>
+                        <td className="border-b border-gray-100 dark:border-gray-700 px-2 py-1 text-gray-700 dark:text-gray-300">
+                          [{signal.low?.toFixed(2) || 'N/A'} - {signal.high?.toFixed(2) || 'N/A'}]
+                        </td>
+                      </tr>
+                    );
+                  });
+
+                  return rows;
+                })()}
+              </tbody>
+            </table>
           </div>
         ) : (
-          <p className="text-sm text-orange-600">No product launched this round.</p>
+          <p className="text-sm text-gray-500 italic bg-white dark:bg-gray-900 p-4 rounded-lg border border-gray-200 dark:border-gray-700">No signals purchased this round.</p>
         )}
-      </div> */}
+      </div>
 
       <div className="mb-6">
-        <h3 className="text-sm font-medium mb-2">Actions Taken</h3>
-        <ul className="list-disc list-inside text-sm text-gray-600 dark:text-white">
-          {actionsTaken.length > 0 ? (
-            actionsTaken.map((action, idx) => (
-              <li key={idx}>{action}</li>
-            ))
-          ) : (
-            <li>No actions taken this round.</li>
+        <div className="flex justify-between items-center mb-3">
+          <h3 className="text-lg font-semibold text-gray-800 dark:text-white">Actions Taken</h3>
+          {hasMoreHistory && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShowFullHistory(!showFullHistory)}
+              className="text-xs px-3 py-1 h-auto border-gray-300 dark:border-gray-600"
+            >
+              {showFullHistory ? 'Show Recent' : 'Show All History'}
+            </Button>
           )}
-        </ul>
+        </div>
+        <div className="bg-white dark:bg-gray-900 p-4 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700">
+          <ul className="list-disc list-inside text-sm text-gray-700 dark:text-gray-300 space-y-1">
+            {visibleActions.length > 0 ? (
+              visibleActions.map((action, idx) => (
+                <li key={idx} className="py-1">{action}</li>
+              ))
+            ) : (
+              <li>No actions taken this round.</li>
+            )}
+          </ul>
+          {!showFullHistory && hasMoreHistory && (
+            <p className="text-xs text-gray-500 mt-3 italic border-t border-gray-100 dark:border-gray-700 pt-2">
+              Showing recent actions only. Click "Show All History" to see all rounds.
+            </p>
+          )}
+        </div>
       </div>
 
       <div>
         {isFinalRound ? (
           <Button
-            className="bg-black text-white px-4 py-2 rounded disabled:opacity-50"
-            disabled={isLoading}
+            className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-semibold shadow-lg transition-colors duration-200 disabled:opacity-50"
+            disabled={isLoading || disabled}
             onClick={handleFinishSimulation}
           >
             {isLoading ? "Loading..." : "Finish Simulation"}
           </Button>
         ) : (
           <Button
-            className="bg-black text-white px-4 py-2 rounded dark:border border-white dark:hover:bg-gray-900 disabled:opacity-50"
-            disabled={!canProceed}
+            className="bg-black hover:bg-gray-700 text-white px-6 py-3 font-semibold shadow-lg transition-colors duration-200 disabled:opacity-50"
+            disabled={!canProceed || disabled}
             onClick={onNextRound}
           >
             Next Round
