@@ -113,7 +113,7 @@ class SandboxSignal(db.Model):
 class SandboxLaunch(db.Model):
     __tablename__ = 'sandbox_launch'
     __table_args__ = (
-        db.UniqueConstraint('user_id', 'round', name='unique_user_round_launch'),
+        db.UniqueConstraint('user_id', 'round', 'market', name='unique_user_round_market_launch'),
     )
 
     id = db.Column(db.Integer, primary_key=True)
