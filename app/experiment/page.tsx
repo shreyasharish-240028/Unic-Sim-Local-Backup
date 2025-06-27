@@ -50,6 +50,14 @@ interface StatusResponse {
   history: HistoryItem[];
 }
 
+interface Signal {
+  signal_type: string;
+  market: string;
+  low: number;
+  high: number;
+  cost: number;
+}
+
 export default function ExperimentPage() {
   const [price, setPrice] = useState<number | "">("");
   const [quality, setQuality] = useState<number | "">("");
@@ -87,7 +95,6 @@ export default function ExperimentPage() {
   const [signalPrices, setSignalPrices] = useState<{ [market: string]: { [signal: string]: number } }>(
     () => Object.fromEntries(markets.map(m => [m, Object.fromEntries(signals.map(s => [s, 1]))]))
   );
-  const [signalFeedback, setSignalFeedback] = useState<{ [market: string]: { [signal: string]: string } }>({});
   const [signalSelectionComplete, setSignalSelectionComplete] = useState(() => {
     return getPersistedState().stage === 'product-launch';
   });
@@ -105,7 +112,7 @@ export default function ExperimentPage() {
     if (status && typeof window !== 'undefined') {
       localStorage.setItem('experiment-current-round', status.round.toString());
     }
-  }, [status?.round]);
+  }, [status]);
 
   // Check completion status on mount
   useEffect(() => {
@@ -129,7 +136,7 @@ export default function ExperimentPage() {
     };
 
     checkCompletion();
-  }, [router]);
+  }, [router, status]);
 
   // Initial fetch on mount with persisted round
   useEffect(() => {
@@ -176,8 +183,8 @@ export default function ExperimentPage() {
   };
 
   useEffect(() => {
-    setSignalPrices(prev => {
-      const newPrices: typeof prev = {};
+    setSignalPrices(() => {
+      const newPrices: { [market: string]: { [signal: string]: number } } = {};
       // Calculate total number of selected signals across all markets
       const totalSelected = markets.reduce((sum, market) => sum + (selectedSignals[market]?.size || 0), 0);
       for (const market of markets) {
@@ -192,7 +199,7 @@ export default function ExperimentPage() {
 
   const handleConfirmSignals = async () => {
     if (!status) return;
-    const feedback: typeof signalFeedback = {};
+    const feedback: { [market: string]: { [signal: string]: string } } = {};
     for (const market of markets) {
       feedback[market] = {};
       for (const signal of selectedSignals[market]) {
@@ -210,12 +217,12 @@ export default function ExperimentPage() {
           const low = data.signal_range?.low?.toFixed(2) ?? "N/A";
           const high = data.signal_range?.high?.toFixed(2) ?? "N/A";
           feedback[market][signal] = `Range: [${low} - ${high}]`;
-        } catch (error: any) {
-          feedback[market][signal] = error?.response?.data?.error || "Failed to buy signal.";
+        } catch (error: unknown) {
+          const errorMessage = error instanceof Error ? error.message : "Failed to buy signal.";
+          feedback[market][signal] = errorMessage;
         }
       }
     }
-    setSignalFeedback(feedback);
     setStage('product-launch');
     setSignalSelectionComplete(true);
     
@@ -256,9 +263,10 @@ export default function ExperimentPage() {
       });
       setStatus(refreshed.data);
       setEquityPlanSubmitted(true);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("Equity plan error:", error);
-      setHint(error?.response?.data?.error || "Failed to submit equity plan.");
+      const errorMessage = error instanceof Error ? error.message : "Failed to submit equity plan.";
+      setHint(errorMessage);
     }
   };
 
@@ -266,7 +274,7 @@ export default function ExperimentPage() {
     if (!status) return;
 
     try {
-      let requestData: any = {
+      let requestData: Record<string, unknown> = {
         round: status.round,
         market,
       };
@@ -306,8 +314,9 @@ export default function ExperimentPage() {
         withCredentials: true,
       });
       setStatus(refreshed.data);
-    } catch (err: any) {
-      setFeedbackMessage(err.response?.data?.error || "Launch failed.");
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : "Launch failed.";
+      setFeedbackMessage(errorMessage);
     }
   }
 
@@ -328,7 +337,6 @@ export default function ExperimentPage() {
     setSelectedMarket("Market A");
     setStage('signal-selection');
     setSelectedSignals(Object.fromEntries(markets.map(m => [m, new Set()])));
-    setSignalFeedback({});
     setSignalSelectionComplete(false);
     
     // Persist the new round and stage
@@ -366,10 +374,10 @@ export default function ExperimentPage() {
       setHasLaunched(!!response.data.launch);
       setFeedbackMessage(undefined);
       setEquityPlanSubmitted(response.data.equity_plan_submitted);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("Error fetching experiment status:", error);
     }
-  }, []); 
+  }, [status?.round]);
 
   if (!status) return <div className="p-4">Loading...</div>;
 
@@ -429,7 +437,7 @@ export default function ExperimentPage() {
             totalRounds={status.total_rounds}
             signals={(() => {
               // Build latest signals from history
-              const latest: { [key: string]: any } = {};
+              const latest: Record<string, Signal> = {};
               // Iterate from end to start for most recent
               for (let i = status.history.length - 1; i >= 0; i--) {
                 const h = status.history[i];
@@ -439,8 +447,8 @@ export default function ExperimentPage() {
                     latest[key] = {
                       signal_type: h.signal_type,
                       market: h.market,
-                      low: h.signal_low,
-                      high: h.signal_high,
+                      low: h.signal_low || 0,
+                      high: h.signal_high || 0,
                       cost: h.tokens_spent,
                     };
                   }
