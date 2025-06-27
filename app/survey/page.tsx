@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import axios from 'axios';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
@@ -14,8 +14,6 @@ import RequireAuth from '../components/require-auth';
 const CountrySelect = dynamic(() => import('../components/country-selection'), {
   ssr: false,
 });
-
-const serverUrl = process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:5001/api';
 
 type FormState = {
   age: string;
@@ -53,14 +51,14 @@ export default function SurveyPage() {
     e.preventDefault();
     setSubmitted(false);
 
-    const missingFields = Object.entries(form).filter(([_, value]) => value.trim() === '');
+    const missingFields = Object.entries(form).filter(([, value]) => value.trim() === '');
     if (missingFields.length > 0) {
       alert('Please complete all questions before submitting the survey.');
       return;
     }
 
     try {
-      await axios.post(`${serverUrl}/survey`, form, {
+      await axios.post('/api/survey', form, {
         withCredentials: true,
         headers: {
           'Content-Type': 'application/json',
@@ -69,13 +67,9 @@ export default function SurveyPage() {
       });
       setSubmitted(true);
       router.push('/risk-aversion');
-    } catch (err) {
-      if (axios.isAxiosError(err) && err.response?.status === 401) {
-        alert('Session expired. Please log in again.');
-        router.push('/login');
-      } else {
-        alert('Error submitting survey: ' + (err as Error).message);
-      }
+    } catch {
+      setSubmitted(false);
+      alert('Failed to submit survey. Please try again.');
     }
   };
 
@@ -130,7 +124,7 @@ export default function SurveyPage() {
 
           {renderRadioGroup('Gender', 'gender', ['Male', 'Female', 'Non-binary'])}
 
-          {/* Wrap CountrySelect in div to apply width */}
+          
           <div className="w-full max-w-xl">
             <CountrySelect
               value={form.country}
