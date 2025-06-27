@@ -26,10 +26,12 @@ const plans = [
 export default function SubscriptionPlan({ onBuy }: { onBuy?: () => void }) {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
 
   const handleBuy = async (tokens: number) => {
     setLoading(true);
     setMessage('');
+    setError('');
     try {
       const response = await axios.post(
         `/api/sandbox/buy-subscription`,
@@ -39,17 +41,13 @@ export default function SubscriptionPlan({ onBuy }: { onBuy?: () => void }) {
 
       const data = response.data;
 
-      setMessage(`Successfully bought ${tokens} tokens. Total: ${data.total_subscription_tokens}`);
+      setMessage(`Successfully bought ${tokens} subscription tokens. Total: ${data.total_subscription_tokens}`);
       if (onBuy) {
           onBuy();
       }
-    } catch (error: any) {
-      if (axios.isAxiosError(error) && error.response) {
-        setMessage(`Error: ${error.response.data.error || 'Something went wrong'}`);
-      } else {
-        setMessage('Error: Could not connect to the server.');
-      }
-      console.error('Buy subscription error:', error);
+    } catch (error: unknown) {
+      console.error('Error buying subscription:', error);
+      setError('Failed to purchase subscription. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -81,6 +79,11 @@ export default function SubscriptionPlan({ onBuy }: { onBuy?: () => void }) {
       {message && (
         <div className="mt-4 p-4 text-center rounded-lg bg-muted text-muted-foreground text-sm dark:bg-muted/80 dark:text-white">
           {message}
+        </div>
+      )}
+      {error && (
+        <div className="mt-4 p-4 text-center rounded-lg bg-red-100 text-red-800 text-sm">
+          {error}
         </div>
       )}
     </div>
