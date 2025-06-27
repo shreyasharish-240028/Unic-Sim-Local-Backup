@@ -152,7 +152,7 @@ export default function RightPanel({
                   const rows: React.JSX.Element[] = [];
 
                   // Add Market A signals
-                  marketASignals.forEach((signal, index) => {
+                  marketASignals.forEach((signal) => {
                     rows.push(
                       <tr key={`marketA-${signal.signal_type}`} className="hover:bg-gray-50 dark:hover:bg-gray-800">
                         <td className="border-b border-gray-100 dark:border-gray-700 px-2 py-1 font-medium text-gray-900 dark:text-white">Market A</td>
@@ -165,7 +165,7 @@ export default function RightPanel({
                   });
 
                   // Add Market B signals
-                  marketBSignals.forEach((signal, index) => {
+                  marketBSignals.forEach((signal) => {
                     rows.push(
                       <tr key={`marketB-${signal.signal_type}`} className="hover:bg-gray-50 dark:hover:bg-gray-800">
                         <td className="border-b border-gray-100 dark:border-gray-700 px-2 py-1 font-medium text-gray-900 dark:text-white">Market B</td>
@@ -213,7 +213,7 @@ export default function RightPanel({
           </ul>
           {!showFullHistory && hasMoreHistory && (
             <p className="text-xs text-gray-500 mt-3 italic border-t border-gray-100 dark:border-gray-700 pt-2">
-              Showing recent actions only. Click "Show All History" to see all rounds.
+              Showing recent actions only. Click &quot;Show All History&quot; to see all rounds.
             </p>
           )}
         </div>
