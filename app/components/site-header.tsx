@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Sun, Moon } from "lucide-react"
 import { useTheme } from "next-themes"
 import { useEffect, useState } from "react"
+import Link from 'next/link'
 
 export function SiteHeader() {
   const { theme, setTheme } = useTheme()
@@ -25,23 +26,10 @@ export function SiteHeader() {
             <NavigationMenu>
             <NavigationMenuList>
                 <NavigationMenuItem>
-                <a href="/" className="text-lg font-semibold p-6">Unic-Simulator</a>
+                <Link href="/" className="text-lg font-semibold p-6">Unic-Simulator</Link>
                 </NavigationMenuItem>
             </NavigationMenuList>
-            </NavigationMenu>
-
-            {/* Right side: Sign Up + Theme Toggle */}
-            {/* <div className="flex items-center gap-4">
-
-            <Button className="w-24 bg-transparent hover:bg-transparent text-black dark:text-white border border-transparent 
-                              hover:border-black dark:hover:border-white transition-colors duration-100">
-                <a href="/signup">Sign up</a>
-            </Button>
-
-            <Button className="w-24 bg-transparent hover:bg-transparent text-black dark:text-white border border-black dark:border-white 
-                              hover:bg-black hover:text-white dark:hover:bg-white dark:hover:text-black transition-colors duration-100">
-                <a href="/login">Login</a>
-            </Button> */}
+            </NavigationMenu>     
 
             {mounted && (
                 <Button
@@ -58,7 +46,6 @@ export function SiteHeader() {
                 </Button>
             )}
             </div>
-        {/* </div> */}
     </header>
 
   )
