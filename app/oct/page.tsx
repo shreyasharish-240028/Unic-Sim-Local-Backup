@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState, useEffect } from 'react';
 import axios from 'axios';
-import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import RequireAuth from '../components/require-auth';
+import { useRouter } from 'next/navigation';
 
 const serverUrl = process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:5000/api';
 
@@ -20,6 +21,7 @@ function OCTContent() {
   const [quizCompleted, setQuizCompleted] = useState<boolean | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0); 
+  const router = useRouter();
 
   useEffect(() => {
     const savedIndex = localStorage.getItem('oct_current_index');
@@ -39,7 +41,9 @@ function OCTContent() {
       .then((res) => {
         setQuizCompleted(res.data.completed);
       })
-      .catch((err) => console.error('Error checking quiz status:', err));
+      .catch((err) => {
+        console.error('Error checking quiz status:', err);
+      });
   }, []);
 
   useEffect(() => {
@@ -56,7 +60,9 @@ function OCTContent() {
           setLowerBounds(savedLower ? JSON.parse(savedLower) : Array(q.length).fill(''));
           setUpperBounds(savedUpper ? JSON.parse(savedUpper) : Array(q.length).fill(''));
         })
-        .catch((err) => console.error('Failed to load questions:', err));
+        .catch((err) => {
+          console.error('Failed to load questions:', err);
+        });
     }
   }, [quizCompleted]);
 
@@ -75,7 +81,11 @@ function OCTContent() {
   ) => {
     const updated = type === 'lower' ? [...lowerBounds] : [...upperBounds];
     updated[currentIndex] = e.target.value;
-    type === 'lower' ? setLowerBounds(updated) : setUpperBounds(updated);
+    if (type === 'lower') {
+      setLowerBounds(updated);
+    } else {
+      setUpperBounds(updated);
+    }
   };
 
   const handleNext = () => {
@@ -124,6 +134,9 @@ function OCTContent() {
       localStorage.removeItem('oct_lower');
       localStorage.removeItem('oct_upper');
       localStorage.removeItem('oct_current_index');
+      
+      // Redirect to quiz results
+      router.push('/quiz-results');
     } catch (err) {
       console.error('Submission failed:', err);
       alert('There was an error submitting your answers.');
@@ -134,13 +147,6 @@ function OCTContent() {
 
   if (quizCompleted === null)
     return <p className="text-center mt-10">Checking quiz status...</p>;
-
-  if (quizCompleted)
-    return (
-      <div className="text-center mt-10 text-black dark:text-white">
-        <p>Thank you for completing the Overconfidence Calibration Test.</p>
-      </div>
-    );
 
   if (questions.length === 0)
     return <p className="text-center mt-10">Loading questions...</p>;
