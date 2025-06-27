@@ -36,9 +36,9 @@ export default function Login() {
       const msg = response.data.message || 'Login successful';
       setMessage(msg);
       router.push('/survey');
-    } catch (err: any) {
-      const msg = err.response?.data?.message || 'Login failed';
-      setMessage(msg);
+    } catch (error: unknown) {
+      console.error('Login error:', error);
+      setMessage('Login failed. Please check your credentials and try again.');
     }
   };
 
