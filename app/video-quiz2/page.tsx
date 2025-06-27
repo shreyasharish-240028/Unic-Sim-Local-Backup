@@ -67,7 +67,14 @@ export default function VidQuiz(){
                 const res = await fetch("/transcripts/vid1.srt");
                 const srt = await res.text();
 
-                const parsed: any[] = parse(srt); // parsed is an array of cue objects
+                const parsed = parse(srt) as {
+                    type: "cue";
+                    data: {
+                        start: number;
+                        end: number;
+                        text: string;
+                    };
+                }[]; // parsed is an array of cue objects
 
                 if (Array.isArray(parsed)) {
                     const cues = parsed
