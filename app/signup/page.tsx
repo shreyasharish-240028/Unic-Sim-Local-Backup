@@ -21,8 +21,9 @@ export default function Signup() {
       const res = await axios.post(`${serverUrl}/signup`, form);
       setMessage(`✅ ${res.data.message}`);
       router.push('/login'); // Redirect to login after successful signup
-    } catch (err: any) {
-      setMessage(`${err.response?.data?.message || 'Signup failed'}`);
+    } catch (error: unknown) {
+      console.error('Signup error:', error);
+      setMessage('Signup failed. Please try again.');
     }
   };
 
