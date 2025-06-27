@@ -47,9 +47,9 @@ export default function SandboxSummaryPage() {
           withCredentials: true,
         });
         setSummary(response.data.summary);
-      } catch (err: any) {
-        console.error("Error fetching sandbox summary:", err);
-        setError(err.response?.data?.error || "Failed to fetch summary");
+      } catch (error: unknown) {
+        console.error("Error fetching sandbox summary:", error);
+        setError("Failed to fetch summary data");
       } finally {
         setLoading(false);
       }
@@ -93,9 +93,9 @@ export default function SandboxSummaryPage() {
       } else {
         alert("Failed to submit answer. Please try again.");
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error submitting comprehension question:', error);
-      const errorMessage = error?.response?.data?.error || "Failed to submit answer. Please try again.";
+      const errorMessage = "Failed to submit answer. Please try again.";
       alert(errorMessage);
     } finally {
       setIsSubmitting(false);
