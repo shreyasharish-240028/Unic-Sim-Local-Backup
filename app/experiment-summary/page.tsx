@@ -43,9 +43,9 @@ export default function ExperimentSummaryPage() {
           {},
           { withCredentials: true }
         );
-      } catch (err: any) {
-        console.error("Error fetching experiment summary:", err);
-        setError(err.response?.data?.error || "Failed to fetch summary");
+      } catch (error: unknown) {
+        console.error("Error fetching experiment summary:", error);
+        setError("Failed to fetch summary data");
       } finally {
         setLoading(false);
       }
