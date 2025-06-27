@@ -22,7 +22,7 @@ export default function QuizResults() {
       try {
         const res = await axios.get('/api/quiz-results', { withCredentials: true });
         setResults(res.data);
-      } catch (err: any) {
+      } catch {
         setError('Failed to fetch quiz results.');
       } finally {
         setLoading(false);
