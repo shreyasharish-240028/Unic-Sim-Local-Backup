@@ -64,7 +64,7 @@ export default function QuizResults() {
         </section>
       </div>
       <button
-        onClick={() => router.push('/')}
+        onClick={() => router.push('/video-quiz1')}
         className="mt-12 bg-black text-white px-8 py-3 rounded-lg font-semibold text-sm shadow hover:bg-gray-800 transition dark:bg-white dark:text-black dark:hover:bg-gray-200"
       >
         Continue
