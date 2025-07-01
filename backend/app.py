@@ -22,7 +22,7 @@ db.init_app(app)
 
 CORS(app, 
      resources={r"/*": {
-         "origins": ["http://localhost:3000", "http://127.0.0.1:3000"],
+         "origins": ["http://localhost:3000", "http://127.0.0.1:3000", "https://unicsim.unicgate.org/"],
          "methods": ["GET", "POST", "OPTIONS"],
          "allow_headers": ["Content-Type", "Authorization", "Accept"],
          "expose_headers": ["Content-Type", "Authorization"],
@@ -344,4 +344,4 @@ def get_quiz_results():
     }), 200
 
 if __name__ == '__main__':
-    app.run(host='localhost',port=5001, debug=True)  
+    app.run(host='localhost',port=5001, debug=True) 
