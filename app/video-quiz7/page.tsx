@@ -46,7 +46,7 @@ export default function VidQuiz(){
     };
 
     const handleNext = () =>
-        router.push("/video-quiz1");
+        router.push("/sandbox");
 
 
     const handleReplay = () => {
