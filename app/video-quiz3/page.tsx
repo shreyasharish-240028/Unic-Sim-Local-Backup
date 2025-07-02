@@ -188,13 +188,13 @@ export default function VidQuiz(){
                         <div className="flex justify-end space-x-3">
                             <button
                                 onClick = {handleReplay}
-                                className = "bg-yellow-500 text-white px-4 py-2 rounded hover:bg-yellow-600"
+                                className = "bg-black text-white hover:bg-gray-800 dark:bg-white dark:text-black dark:hover:bg-gray-200 transition-colors cursor-pointer px-4 py-2 rounded"
                                 >
                                     Replay Video
                                 </button>
                             <button
                                 onClick={handleSubmit}
-                                className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
+                                className="bg-black text-white hover:bg-gray-800 dark:bg-white dark:text-black dark:hover:bg-gray-200 transition-colors cursor-pointer px-4 py-2 rounded"
                             >
                                 Submit
                             </button>
@@ -202,9 +202,9 @@ export default function VidQuiz(){
                             <button
                                 onClick={handleNext}
                                 disabled ={!canContinue}
-                                className={`px-4 py-2 rounded ${
+                                className={`px-4 py-2 rounded transition-colors ${
                                     canContinue
-                                        ? "bg-green-600 text-white hover:bg-green-700"
+                                        ? "bg-black text-white hover:bg-gray-800 dark:bg-white dark:text-black dark:hover:bg-gray-200 cursor-pointer"
                                         : "bg-gray-300 text-gray-500 cursor-not-allowed"
                                 }`}
                             >
