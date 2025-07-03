@@ -19,6 +19,7 @@ export default function Login() {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setMessage('');
+    console.log("Signup request to:", `${serverUrl}/login`);
 
     try {
       
