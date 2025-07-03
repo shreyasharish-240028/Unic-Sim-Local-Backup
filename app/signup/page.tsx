@@ -18,7 +18,7 @@ export default function Signup() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const res = await axios.post(`${serverUrl}/signup`, form);
+      const res = await axios.post(`${serverUrl}/signup`, form, {withCredentials: true,});
       setMessage(`✅ ${res.data.message}`);
       router.push('/login'); // Redirect to login after successful signup
     } catch (error: unknown) {
