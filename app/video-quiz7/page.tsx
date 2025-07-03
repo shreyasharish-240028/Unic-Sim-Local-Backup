@@ -206,7 +206,7 @@ export default function VidQuiz(){
                                 className={`px-4 py-2 rounded transition-colors ${
                                     canContinue
                                         ? "bg-black text-white hover:bg-gray-800 dark:bg-white dark:text-black dark:hover:bg-gray-200 cursor-pointer"
-                                        : "bg-gray-300 text-gray-500 cursor-not-allowed"
+                                        : "bg-gray-300 text-gray-600 cursor-not-allowed"
                                 }`}
                             >
                                 Next Video
