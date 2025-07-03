@@ -20,7 +20,7 @@ export default function QuizResults() {
       setLoading(true);
       setError(null);
       try {
-        const res = await axios.get('/api/quiz-results', { withCredentials: true });
+        const res = await axios.get(`${process.env.NEXT_PUBLIC_SERVER_URL}/quiz-results`, { withCredentials: true });
         setResults(res.data);
       } catch {
         setError('Failed to fetch quiz results.');

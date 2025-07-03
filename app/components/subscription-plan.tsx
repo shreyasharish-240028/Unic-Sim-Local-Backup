@@ -34,7 +34,7 @@ export default function SubscriptionPlan({ onBuy }: { onBuy?: () => void }) {
     setError('');
     try {
       const response = await axios.post(
-        `/api/sandbox/buy-subscription`,
+        `${process.env.NEXT_PUBLIC_SERVER_URL}/sandbox/buy-subscription`,
         { tokens },
         { withCredentials: true }
       );

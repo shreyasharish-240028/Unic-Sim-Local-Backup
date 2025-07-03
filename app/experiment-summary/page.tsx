@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import axios from "axios";
 import { useRouter } from "next/navigation";
 
-const serverUrl = process.env.NEXT_PUBLIC_SERVER_URL || "http://localhost:5001/api";
+const serverUrl = process.env.NEXT_PUBLIC_SERVER_URL || "http://157.173.204.144:5001/api";
 
 interface SummaryData {
   user_id: number;

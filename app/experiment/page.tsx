@@ -7,7 +7,7 @@ import LeftPanel from "../components/left-panel";
 import CenterPanel from "../components/center-panel";
 import RightPanel from "../components/right-panel";
 
-const serverUrl = process.env.NEXT_PUBLIC_SERVER_URL || "http://localhost:5001/api";
+const serverUrl = process.env.NEXT_PUBLIC_SERVER_URL || "http://157.173.204.144:5001/api";
 
 const markets = ["Market A", "Market B"];
 const signals = ["Price Signal", "Quality Signal", "Demand Signal"];

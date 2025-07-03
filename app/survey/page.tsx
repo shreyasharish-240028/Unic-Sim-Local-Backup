@@ -58,7 +58,7 @@ export default function SurveyPage() {
     }
 
     try {
-      await axios.post('/api/survey', form, {
+      await axios.post(`${process.env.NEXT_PUBLIC_SERVER_URL}/survey`, form, {
         withCredentials: true,
         headers: {
           'Content-Type': 'application/json',

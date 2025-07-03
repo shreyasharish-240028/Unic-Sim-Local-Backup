@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import RequireAuth from '../components/require-auth';
 import { useRouter } from 'next/navigation';
 
-const serverUrl = process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:5000/api';
+const serverUrl = process.env.NEXT_PUBLIC_SERVER_URL || 'http://157.173.204.144:5001/api';
 
 interface OCTQuestion {
   id: number;

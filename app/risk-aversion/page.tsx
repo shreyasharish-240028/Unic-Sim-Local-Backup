@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation';
 import { Button } from "@/components/ui/button";
 import RequireAuth from '../components/require-auth';
 
-const serverUrl = process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:5000/api';
+const serverUrl = process.env.NEXT_PUBLIC_SERVER_URL || 'http://157.173.204.144:5001/api';
 
 export default function SelectableTable() {
   const [selectedCells, setSelectedCells] = useState<(string | null)[]>(Array(10).fill(null));

@@ -15,7 +15,7 @@ export default function RequireAuth({ children }: RequireAuthProps) {
   useEffect(() => {
     const checkAuth = async () => {
       try {
-        await axios.get('/api/check-session', { withCredentials: true });
+        await axios.get(`${process.env.NEXT_PUBLIC_SERVER_URL}/check-session`, { withCredentials: true });
         setChecking(false);
       } catch {
         setChecking(false);

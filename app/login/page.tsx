@@ -9,7 +9,7 @@ export default function Login() {
   const router = useRouter();
   const [form, setForm] = useState({ email: '', password: '' });
   const [message, setMessage] = useState('');
-  const serverUrl = process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:5001/api';
+  const serverUrl = process.env.NEXT_PUBLIC_SERVER_URL || 'http://157.173.204.144:5001/api';
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
