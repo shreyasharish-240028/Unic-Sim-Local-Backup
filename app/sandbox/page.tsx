@@ -18,6 +18,10 @@ interface HistoryItem {
   signal_high?: number;
   price?: number;
   quality?: number;
+  price_a?: number;  // Market A price for dual launches
+  quality_a?: number;  // Market A quality for dual launches
+  price_b?: number;  // Market B price for dual launches
+  quality_b?: number;  // Market B quality for dual launches
   revenue?: number;
   cost?: number;
   profit?: number;
@@ -314,7 +318,27 @@ export default function SandboxPage() {
       });
       setStatus(refreshed.data);
     } catch (error: unknown) {
-      const errorMessage = error instanceof Error ? error.message : "Launch failed.";
+      let errorMessage = "Launch failed.";
+      
+      if (axios.isAxiosError(error) && error.response?.data?.error) {
+        const backendError = error.response.data.error;
+        
+        // Handle specific error cases with user-friendly messages
+        if (backendError.includes("Insufficient tokens")) {
+          const required = error.response.data.required || 0;
+          const available = error.response.data.available || 0;
+          errorMessage = `Insufficient tokens. You need ${required} tokens but only have ${available} tokens remaining.`;
+        } else if (backendError.includes("Already launched")) {
+          errorMessage = "You have already launched a product in this round.";
+        } else if (backendError.includes("Missing required fields")) {
+          errorMessage = "Please fill in all required fields for the launch.";
+        } else {
+          errorMessage = backendError;
+        }
+      } else if (error instanceof Error) {
+        errorMessage = error.message;
+      }
+      
       setFeedbackMessage(errorMessage);
     }
   }
@@ -339,7 +363,13 @@ export default function SandboxPage() {
       if (item.action_type === 'signal_purchase') {
         return `Round ${item.round}: Bought ${item.signal_type} signal in ${item.market} → [${item.signal_low}-${item.signal_high}] (${item.tokens_spent} tokens)`;
       } else if (item.action_type === 'product_launch') {
-        return `Round ${item.round}: Launched product in ${item.market} at Price ${item.price} and Quality ${item.quality} → Profit: ${item.profit?.toFixed(2)} (${item.tokens_spent} tokens)`;
+        if (item.market === "Market A and B" && item.price_a !== undefined && item.quality_a !== undefined && item.price_b !== undefined && item.quality_b !== undefined) {
+          // Dual market launch
+          return `Round ${item.round}: Launched in Market A (Price ${item.price_a}, Quality ${item.quality_a}) and Market B (Price ${item.price_b}, Quality ${item.quality_b}) → Profit: ${item.profit?.toFixed(2)} (${item.tokens_spent} tokens)`;
+        } else {
+          // Single market launch
+          return `Round ${item.round}: Launched product in ${item.market} at Price ${item.price} and Quality ${item.quality} → Profit: ${item.profit?.toFixed(2)} (${item.tokens_spent} tokens)`;
+        }
       } else if (item.action_type === 'equity_plan') {
         return `Round ${item.round}: Equity plan for ${item.equity_percentage}%, received ${item.equity_tokens_earned} tokens`;
       } else if (item.action_type === 'sub_purchase') {
