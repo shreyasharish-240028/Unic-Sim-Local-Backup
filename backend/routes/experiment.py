@@ -164,21 +164,21 @@ def launch_product():
 
     if market == "Market A and B":
         if not all([round_num, price_a is not None, quality_a is not None, price_b is not None, quality_b is not None]):
-            return jsonify({"error": "Missing required fields for dual market launch."}), 400
+            return jsonify({"error": "Please fill in all required fields for both Market A and Market B."}), 400
         
         # Check if already launched this round
         existing_launches = ExperimentLaunch.query.filter_by(
             user_id=user_id, round=round_num
-        ).all()
-        if existing_launches:
-            return jsonify({"error": "Already launched this round."}), 400
+        ).count()
+        if existing_launches >= 2:
+            return jsonify({"error": "You have already launched products in both markets this round."}), 400
 
         tokens_remaining = calculate_remaining_tokens(user_id)
         launch_cost = 4  # 2 tokens per market
 
         if tokens_remaining < launch_cost:
             return jsonify({
-                "error": "Insufficient tokens to launch.",
+                "error": f"Insufficient tokens to launch. You need {launch_cost} tokens but only have {tokens_remaining} tokens remaining.",
                 "required": launch_cost,
                 "available": tokens_remaining
             }), 400
@@ -233,38 +233,24 @@ def launch_product():
         )
         db.session.add(launch_b)
 
-        # Add history entries for both launches
-        history_entry_a = ExperimentHistory(
+        # Add history entry for dual market launch
+        history_entry = ExperimentHistory(
             user_id=user_id,
             round=round_num,
             action_type='product_launch',
-            market="Market A",
-            price=price_a,
-            quality=quality_a,
-            revenue=revenue_a,
-            cost=cost_a,
-            profit=profit_a,
-            market_share=market_share_a,
-            tokens_spent=2,
+            market="Market A and B",
+            price_a=price_a,  # Market A price
+            quality_a=quality_a,  # Market A quality
+            price_b=price_b,  # Market B price
+            quality_b=quality_b,  # Market B quality
+            revenue=total_revenue,
+            cost=total_cost,
+            profit=total_profit,
+            market_share=(market_share_a + market_share_b) / 2,
+            tokens_spent=launch_cost,
             timestamp=datetime.utcnow()
         )
-        db.session.add(history_entry_a)
-
-        history_entry_b = ExperimentHistory(
-            user_id=user_id,
-            round=round_num,
-            action_type='product_launch',
-            market="Market B",
-            price=price_b,
-            quality=quality_b,
-            revenue=revenue_b,
-            cost=cost_b,
-            profit=profit_b,
-            market_share=market_share_b,
-            tokens_spent=2,
-            timestamp=datetime.utcnow()
-        )
-        db.session.add(history_entry_b)
+        db.session.add(history_entry)
 
         db.session.commit()
 
@@ -283,14 +269,14 @@ def launch_product():
     else:
         # Single market launch
         if not all([round_num, market, price is not None, quality is not None]):
-            return jsonify({"error": "Missing required fields."}), 400
+            return jsonify({"error": "Please fill in all required fields for the launch."}), 400
 
         # Check if already launched this round
         existing_launch = ExperimentLaunch.query.filter_by(
             user_id=user_id, round=round_num
-        ).first()
-        if existing_launch:
-            return jsonify({"error": "Already launched this round."}), 400
+        ).count()
+        if existing_launch > 0:
+            return jsonify({"error": "You have already launched a product in this round."}), 400
 
         # Calculate remaining tokens using helper function
         tokens_remaining = calculate_remaining_tokens(user_id)
@@ -423,6 +409,10 @@ def experiment_status():
             "signal_high": h.signal_high,
             "price": h.price,
             "quality": h.quality,
+            "price_a": h.price_a,  # Market A price for dual launches
+            "quality_a": h.quality_a,  # Market A quality for dual launches
+            "price_b": h.price_b,  # Market B price for dual launches
+            "quality_b": h.quality_b,  # Market B quality for dual launches
             "revenue": h.revenue,
             "cost": h.cost,
             "profit": h.profit,
