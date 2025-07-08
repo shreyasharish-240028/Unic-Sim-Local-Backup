@@ -142,6 +142,11 @@ class SandboxHistory(db.Model):
     signal_high = db.Column(db.Float, nullable=True)
     price = db.Column(db.Float, nullable=True)  # nullable for signal actions
     quality = db.Column(db.Float, nullable=True)  # nullable for signal actions
+    # Dual market launch fields
+    price_a = db.Column(db.Float, nullable=True)  # Market A price for dual launches
+    quality_a = db.Column(db.Float, nullable=True)  # Market A quality for dual launches
+    price_b = db.Column(db.Float, nullable=True)  # Market B price for dual launches
+    quality_b = db.Column(db.Float, nullable=True)  # Market B quality for dual launches
     revenue = db.Column(db.Float, nullable=True)
     cost = db.Column(db.Float, nullable=True)
     profit = db.Column(db.Float, nullable=True)
@@ -183,7 +188,7 @@ class ExperimentSignal(db.Model):
 class ExperimentLaunch(db.Model):
     __tablename__ = 'experiment_launch'
     __table_args__ = (
-        db.UniqueConstraint('user_id', 'round', name='unique_experiment_user_round_launch'),
+        db.UniqueConstraint('user_id', 'round', 'market', name='unique_experiment_user_round_market_launch'),
     )
 
     id = db.Column(db.Integer, primary_key=True)
@@ -212,6 +217,11 @@ class ExperimentHistory(db.Model):
     signal_high = db.Column(db.Float, nullable=True)
     price = db.Column(db.Float, nullable=True)  # nullable for signal actions
     quality = db.Column(db.Float, nullable=True)  # nullable for signal actions
+    # Dual market launch fields
+    price_a = db.Column(db.Float, nullable=True)  # Market A price for dual launches
+    quality_a = db.Column(db.Float, nullable=True)  # Market A quality for dual launches
+    price_b = db.Column(db.Float, nullable=True)  # Market B price for dual launches
+    quality_b = db.Column(db.Float, nullable=True)  # Market B quality for dual launches
     revenue = db.Column(db.Float, nullable=True)
     cost = db.Column(db.Float, nullable=True)
     profit = db.Column(db.Float, nullable=True)
