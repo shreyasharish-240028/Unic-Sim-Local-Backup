@@ -172,11 +172,11 @@ def launch_product():
     if market == "Market A and B":
         # For dual market, check if there are already 2 launches
         if existing_launches >= 2:
-            return jsonify({"error": "Already launched this round."}), 400
+            return jsonify({"error": "You have already launched products in both markets this round."}), 400
     else:
         # For single market, check if there are any existing launches
         if existing_launches > 0:
-            return jsonify({"error": "Already launched this round."}), 400
+            return jsonify({"error": "You have already launched a product in this round."}), 400
 
 
     tokens_remaining = calculate_remaining_tokens(user_id)
@@ -187,17 +187,17 @@ def launch_product():
         
         # Validate dual market data
         if not all([round_num, price_a is not None, quality_a is not None, price_b is not None, quality_b is not None]):
-            return jsonify({"error": "Missing required fields for dual market launch."}), 400
+            return jsonify({"error": "Please fill in all required fields for both Market A and Market B."}), 400
     else:
         launch_cost = 2
         
         # Validate single market data
         if not all([round_num, market, price is not None, quality is not None]):
-            return jsonify({"error": "Missing required fields."}), 400
+            return jsonify({"error": "Please fill in all required fields for the launch."}), 400
 
     if tokens_remaining < launch_cost:
         return jsonify({
-            "error": "Insufficient tokens to launch.",
+            "error": f"Insufficient tokens to launch. You need {launch_cost} tokens but only have {tokens_remaining} tokens remaining.",
             "required": launch_cost,
             "available": tokens_remaining
         }), 400
@@ -272,8 +272,10 @@ def launch_product():
             round=round_num,
             action_type='product_launch',
             market="Market A and B",
-            price=price_a,  
-            quality=quality_a,
+            price_a=price_a,  # Market A price
+            quality_a=quality_a,  # Market A quality
+            price_b=price_b,  # Market B price
+            quality_b=quality_b,  # Market B quality
             revenue=total_revenue,
             cost=total_cost,
             profit=total_profit,
@@ -452,6 +454,10 @@ def sandbox_status():
             "signal_high": h.signal_high,
             "price": h.price,
             "quality": h.quality,
+            "price_a": h.price_a,  # Market A price for dual launches
+            "quality_a": h.quality_a,  # Market A quality for dual launches
+            "price_b": h.price_b,  # Market B price for dual launches
+            "quality_b": h.quality_b,  # Market B quality for dual launches
             "revenue": h.revenue,
             "cost": h.cost,
             "profit": h.profit,
