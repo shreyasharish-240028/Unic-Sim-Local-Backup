@@ -132,15 +132,15 @@ export default function VidQuiz(){
             
             <div className="lg:w-2/3 w-full h-full flex flex-col">
                 <h2 className="text-2xl font-semibold mb-4 text-left">
-                    Welcome to FlexTech
+                    What You Can Do Each Round (Video Module 6)
                 </h2>
                 <div className="flex-1">
                     <Video ref = {videoRef} src={vid1} onEnded ={handleVideoEnd} className="w-full h-full"/>
                 </div>
             </div>
 
-            <div className="lg:w-1/3 w-full bg-indigo-100 rounded-xl p-4 overflow-y-auto h-full lg:mt-12">
-                <h2 className="text-xl font-semibold mb-3">
+            <div className="lg:w-1/3 w-full bg-indigo-100 dark:bg-gray-800 rounded-xl p-4 overflow-y-auto h-full lg:mt-12">
+                <h2 className="text-xl font-semibold mb-3 text-gray-900 dark:text-white">
                     Transcript
                 </h2>
                 <div className="space-y-2 text-sm">
@@ -149,8 +149,8 @@ export default function VidQuiz(){
                             key = {index}
                             className={`text-sm ${
                                 currentTime >= line.start && currentTime <= line.end
-                                    ? "bg-blue-100 font-semibold text-blue-800"
-                                    : ""
+                                    ? "bg-blue-100 dark:bg-blue-900 font-semibold text-blue-800 dark:text-blue-200"
+                                    : "text-gray-900 dark:text-gray-300"
                             }`}
                         >
                             {line.text}
@@ -161,13 +161,13 @@ export default function VidQuiz(){
 
             {showQuestion &&(
                 <div className ="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50">
-                    <div className ="bg-white rounded-xl p-6 max-w-md w-full shadow-lg">
+                    <div className ="bg-white dark:bg-gray-900 dark:text-white rounded-xl p-6 max-w-md w-full shadow-lg">
                         <h3 className ="text-lg font-semibold mb-4">Question:</h3>
                         <p className ="font-semibold mb-4">{question}</p>
 
                         <div className ="space-y-2 mb-4">
                             {mcqOptions.map(({value, label}) => (
-                                <label className ="block" key = {value}>
+                                <label className ="block text-gray-900 dark:text-gray-200" key = {value}>
                                     <input
                                         type = "radio"
                                         name = "question"
@@ -182,7 +182,7 @@ export default function VidQuiz(){
                         </div>
                         {/*ERROR MESSAGE*/}
                         {isCorrect === false && (
-                            <p className="text-red-600 mb-2">
+                            <p className="text-red-600 dark:text-red-400 mb-2">
                                 Incorrect Answer. Please Try Again! Remember .......
                             </p>
                         )}

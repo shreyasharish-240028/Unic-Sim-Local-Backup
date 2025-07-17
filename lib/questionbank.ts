@@ -75,5 +75,16 @@ export const questionBank = {
     ],
     correctAnswer: "b",
   },
+  //vid8-q1
+    "vid8-q1": {
+    question: "Question 8?",
+    options: [
+      { value: "a", label: "wrong" },
+      { value: "b", label: "right" },
+      { value: "c", label: "wrong" },
+      { value: "d", label: "wrong" },
+    ],
+    correctAnswer: "b",
+    }
 };
 export type QuestionId = keyof typeof questionBank;
