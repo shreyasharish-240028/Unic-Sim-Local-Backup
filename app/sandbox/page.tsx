@@ -14,8 +14,7 @@ interface HistoryItem {
   round: number;
   market: string;
   signal_type?: string;
-  signal_low?: number;
-  signal_high?: number;
+  signal_value?: number;
   price?: number;
   quality?: number;
   price_a?: number;  // Market A price for dual launches
@@ -39,7 +38,7 @@ interface StatusResponse {
   tokens_remaining: number;
   subscription_tokens: number;
   equity_plan_submitted: boolean;
-  signals: { signal_type: string; market: string; low: number; high: number; cost: number }[];
+  signals: { signal_type: string; market: string; signal_value: number; cost: number }[];
   launch?: {
     price: number;
     quality: number;
@@ -54,8 +53,7 @@ interface StatusResponse {
 interface Signal {
   signal_type: string;
   market: string;
-  low: number;
-  high: number;
+  signal_value: number;
   cost: number;
 }
 
@@ -75,24 +73,23 @@ export default function SandboxPage() {
   const [equityPlanSubmitted, setEquityPlanSubmitted] = useState<boolean>(false);
   const router = useRouter();
 
-  // Get persisted state from localStorage
-  const getPersistedState = () => {
-    if (typeof window === 'undefined') return { round: 1, stage: 'signal-selection' as const };
-    
-    const persistedRound = localStorage.getItem('sandbox-current-round');
-    const persistedStage = localStorage.getItem('sandbox-current-stage');
-    
-    return {
-      round: persistedRound ? parseInt(persistedRound) : 1,
-      stage: (persistedStage === 'signal-selection' || persistedStage === 'product-launch') 
-        ? persistedStage as 'signal-selection' | 'product-launch'
-        : 'signal-selection' as const
-    };
-  };
+  // Remove getPersistedState from useState initializers
+  const [stage, setStage] = useState<'signal-selection' | 'product-launch'>('signal-selection');
+  const [signalSelectionComplete, setSignalSelectionComplete] = useState(false);
+  const [persistedRound, setPersistedRound] = useState(1);
 
-  const [stage, setStage] = useState<'signal-selection' | 'product-launch'>(() => {
-    return getPersistedState().stage;
-  });
+  // On mount, update state from localStorage
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const persistedStage = localStorage.getItem('sandbox-current-stage');
+      if (persistedStage === 'signal-selection' || persistedStage === 'product-launch') {
+        setStage(persistedStage);
+        setSignalSelectionComplete(persistedStage === 'product-launch');
+      }
+      const roundStr = localStorage.getItem('sandbox-current-round');
+      if (roundStr) setPersistedRound(parseInt(roundStr));
+    }
+  }, []);
   
   const [selectedSignals, setSelectedSignals] = useState<{ [market: string]: Set<string> }>(
     () => Object.fromEntries(markets.map(m => [m, new Set()]))
@@ -100,9 +97,6 @@ export default function SandboxPage() {
   const [signalPrices, setSignalPrices] = useState<{ [market: string]: { [signal: string]: number } }>(
     () => Object.fromEntries(markets.map(m => [m, Object.fromEntries(signals.map(s => [s, 1]))]))
   );
-  const [signalSelectionComplete, setSignalSelectionComplete] = useState(() => {
-    return getPersistedState().stage === 'product-launch';
-  });
 
   // Persist stage changes to localStorage
   useEffect(() => {
@@ -144,9 +138,8 @@ export default function SandboxPage() {
 
   // Initial fetch on mount with persisted round
   useEffect(() => {
-    const persistedState = getPersistedState();
     axios
-      .get(`${serverUrl}/sandbox/status?round=${persistedState.round}`, { withCredentials: true })
+      .get(`${serverUrl}/sandbox/status?round=${persistedRound}`, { withCredentials: true })
       .then((res) => {
         setStatus(res.data);
         setHasLaunched(!!res.data.launch);
@@ -168,7 +161,7 @@ export default function SandboxPage() {
             .catch((fallbackErr) => console.error("Fallback status error:", fallbackErr));
         }
       });
-  }, []);
+  }, [persistedRound]);
 
   // Signal selection logic 
   const handleSignalToggle = (market: string, signal: string) => {
@@ -217,9 +210,8 @@ export default function SandboxPage() {
             { withCredentials: true }
           );
           const data = response.data;
-          const low = data.signal_range?.low?.toFixed(2) ?? "N/A";
-          const high = data.signal_range?.high?.toFixed(2) ?? "N/A";
-          feedback[market][signal] = `Range: [${low} - ${high}]`;
+          const value = data.signal_value !== undefined ? data.signal_value.toFixed(2) : "N/A";
+          feedback[market][signal] = `Value: ${value}`;
         } catch (error: unknown) {
           const errorMessage = error instanceof Error ? error.message : "Failed to buy signal.";
           feedback[market][signal] = errorMessage;
@@ -346,7 +338,7 @@ export default function SandboxPage() {
   const fetchStatus = useCallback(async () => {
     try {
       // Use the current status round if available, otherwise use persisted round
-      const currentRound = status?.round || getPersistedState().round;
+      const currentRound = status?.round || persistedRound;
       const response = await axios.get(`${serverUrl}/sandbox/status?round=${currentRound}`, { withCredentials: true });
       setStatus(response.data);
       setHasLaunched(!!response.data.launch);
@@ -355,13 +347,13 @@ export default function SandboxPage() {
     } catch (error: unknown) {
       console.error("Error fetching sandbox status:", error);
     }
-  }, [status?.round]);
+  }, [status?.round, persistedRound]);
 
   // Convert history data to display format
   const formatHistoryForDisplay = (history: HistoryItem[]) => {
     return history.map((item) => {
       if (item.action_type === 'signal_purchase') {
-        return `Round ${item.round}: Bought ${item.signal_type} signal in ${item.market} → [${item.signal_low}-${item.signal_high}] (${item.tokens_spent} tokens)`;
+        return `Round ${item.round}: Bought ${item.signal_type} signal in ${item.market} → Value: ${item.signal_value?.toFixed(2) ?? "N/A"} (${item.tokens_spent} tokens)`;
       } else if (item.action_type === 'product_launch') {
         if (item.market === "Market A and B" && item.price_a !== undefined && item.quality_a !== undefined && item.price_b !== undefined && item.quality_b !== undefined) {
           // Dual market launch
@@ -412,6 +404,28 @@ export default function SandboxPage() {
 
   if (!status) return <div className="p-4">Loading...</div>;
 
+  // Compute which markets have already been launched in any round
+  let disabledMarkets: string[] = [];
+  if (status) {
+    const launches = status.history.filter(h => h.action_type === 'product_launch');
+    const launchedMarkets = new Set<string>();
+    let launchedDual = false;
+    for (const l of launches) {
+      if (l.market === 'Market A and B') {
+        launchedDual = true;
+      } else if (l.market === 'Market A' || l.market === 'Market B') {
+        launchedMarkets.add(l.market);
+      }
+    }
+    if (launchedDual) {
+      disabledMarkets = ['Market A', 'Market B', 'Market A and B'];
+    } else {
+      if (launchedMarkets.has('Market A')) disabledMarkets.push('Market A');
+      if (launchedMarkets.has('Market B')) disabledMarkets.push('Market B');
+      if (disabledMarkets.includes('Market A') || disabledMarkets.includes('Market B')) disabledMarkets.push('Market A and B');
+    }
+  }
+
   // If signal selection is not complete, show only the signal selection page
   if (!signalSelectionComplete) {
     return (
@@ -446,7 +460,7 @@ export default function SandboxPage() {
   // Main sandbox UI after signal selection
   return (
     <div className="flex flex-col min-h-screen">
-      <div className="bg-yellow-300 text-black text-center p-2 text-sm font-bold dark:bg-yellow-700">
+      <div className="bg-yellow-300 text-black text-center p-2 text-lg font-bold dark:bg-yellow-700">
         Practice Only – This Will Not Affect Your Score.
       </div>
       <main className="flex flex-grow flex-col md:flex-row">
@@ -463,6 +477,8 @@ export default function SandboxPage() {
             feedbackMessage={feedbackMessage}
             tokensRemaining={status.tokens_remaining}
             disabled={stage !== 'product-launch'}
+            disabledMarkets={disabledMarkets}
+            totalProfit={status.history.filter(h => h.action_type === 'product_launch' && typeof h.profit === 'number').reduce((sum, h) => sum + (h.profit || 0), 0)}
           />
         </div>
         <div className="flex-1">
@@ -483,8 +499,7 @@ export default function SandboxPage() {
                     latest[key] = {
                       signal_type: h.signal_type,
                       market: h.market,
-                      low: h.signal_low || 0,
-                      high: h.signal_high || 0,
+                      signal_value: h.signal_value || 0,
                       cost: h.tokens_spent,
                     };
                   }
