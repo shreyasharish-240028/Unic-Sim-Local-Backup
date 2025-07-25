@@ -7,11 +7,17 @@ from auth_utils import token_required
 experiment_bp = Blueprint('experiment', __name__)
 
 
-def generate_signal_range(true_value: float, count: int, base_spread: float = 6.0):
-    spread = base_spread / np.sqrt(count + 1)
-    low = float(round(true_value - spread, 2))
-    high = float(round(true_value + spread, 2))
-    return {"low": low, "high": high}
+
+FIXED_SIGNALS = {
+    "price_market_A":    [59.4, 57.8, 59.6, 59.0, 59.5, 61.3, 61.2, 58.3, 57.6, 64.4, 56.3, 63.4],
+    "quality_market_A":  [82.2, 78.3, 80.9, 81.9, 77.0, 79.4, 79.9, 82.1, 77.9, 80.2, 79.1, 78.3],
+    "demand_market_A": [8.0, 7.5, 9.4, 6.6, 8.7, 7.5, 7.2, 8.0, 9.3, 10.5, 8.7, 11.4],
+    "price_market_B": [38.6, 38.8, 38.6, 43.7, 42.5, 39.0, 40.6, 41.9, 38.8, 37.7, 40.1, 40.9],
+    "quality_market_B": [63.2, 58.7, 59.0, 61.8, 60.9, 58.0, 59.1, 61.4, 59.0, 62.2, 57.6, 61.1],
+    "demand_market_B": [7.6, 6.6, 5.4, 4.2, 5.4, 4.9, 4.4, 6.5, 7.3, 4.9, 6.3, 6.2],
+}
+
+
 
 
 def calculate_remaining_tokens(user_id: int) -> int:
@@ -32,12 +38,12 @@ def calculate_remaining_tokens(user_id: int) -> int:
     
     total_tokens_used = total_tokens_used_signals + total_tokens_used_launches
     total_tokens_available = INITIAL_TOKENS + equity_tokens
-    return max(total_tokens_available - total_tokens_used, 0)
+    return max(float(total_tokens_available) - float(total_tokens_used), 0.00)
 
 
 TRUE_MARKET_VALUES = {
-    "Market A": {"price": 65, "quality": 80, "demand": 70},
-    "Market B": {"price": 45, "quality": 60, "demand": 50},
+    "Market A": {"price": 60, "quality": 80, "demand": 9},
+    "Market B": {"price": 40, "quality": 60, "demand": 6},
 }
 
 INITIAL_TOKENS = 30
@@ -58,18 +64,12 @@ def buy_signal():
     if not (round_num and market and signal_type):
         return jsonify({"error": "Missing required fields."}), 400
 
-     
-    previous_signals_with_regular_tokens = ExperimentSignal.query.filter_by(
+    # Count how many signals have already been purchased this round (including this one)
+    signals_this_round = ExperimentSignal.query.filter_by(
         user_id=user_id,
         round=round_num
-    ).filter(ExperimentSignal.cost > 0).count()
-
-    # Count total previous signals of this type for this market 
-    total_previous_signals = ExperimentSignal.query.filter_by(
-        user_id=user_id,
-        market=market,
-        signal_type=signal_type
     ).count()
+    idx = signals_this_round  # 0-based index for the signal being purchased now
 
     # Get subscription tokens
     subscription = ExperimentSubscriptionTokens.query.filter_by(user_id=user_id).first()
@@ -77,17 +77,15 @@ def buy_signal():
 
     tokens_remaining = calculate_remaining_tokens(user_id)
     
-    # Determine cost based on available tokens
-    if subscription_tokens > 0:
-        # If subscription tokens available, cost is always 1
-        cost = 1
-        cost_from_subscription = 1
-        cost_from_regular = 0
+    
+    if idx < subscription_tokens:
+        cost = 1.0
+        cost_from_subscription = 1.0
+        cost_from_regular = 0.0
     else:
-        # If no subscription tokens, use regular token cost increment
-        # Only count signals paid with regular tokens for the increment
-        cost = previous_signals_with_regular_tokens + 1
-        cost_from_subscription = 0
+        n = idx - subscription_tokens + 1
+        cost = 0.1 * n * n + 0.9 * n
+        cost_from_subscription = 0.0
         cost_from_regular = cost
     
     total_available_tokens = tokens_remaining + subscription_tokens
@@ -103,23 +101,22 @@ def buy_signal():
     if subscription and cost_from_subscription > 0:
         subscription.subscription_tokens -= cost_from_subscription
 
-    true_value = TRUE_MARKET_VALUES.get(market, {}).get(signal_type)
-    if true_value is None:
-        return jsonify({"error": "Invalid market or signal type."}), 400
+    # Get the fixed value for this signal type and round
+    # round_num is 1-indexed, so subtract 1 for list index
+    fixed_values = FIXED_SIGNALS.get(signal_type)
+    if not fixed_values or round_num < 1 or round_num > 12:
+        return jsonify({"error": "Invalid signal type or round."}), 400
+    signal_value = fixed_values[round_num - 1]
 
-    signal_range = generate_signal_range(true_value, total_previous_signals)
-
-    
     new_signal = ExperimentSignal(
         user_id=user_id,
         round=round_num,
         market=market,
         signal_type=signal_type,
-        signal_low=signal_range["low"],
-        signal_high=signal_range["high"],
         cost=cost_from_regular,  # Only log the cost covered by regular tokens
         timestamp=datetime.utcnow()
     )
+    new_signal.signal_value = signal_value  # Store the signal value
     db.session.add(new_signal)
     
     history_entry = ExperimentHistory(
@@ -128,17 +125,16 @@ def buy_signal():
         action_type='signal_purchase',
         market=market,
         signal_type=signal_type,
-        signal_low=signal_range["low"],
-        signal_high=signal_range["high"],
         tokens_spent=cost,  
         timestamp=datetime.utcnow()
     )
+    history_entry.signal_value = signal_value  # Store the signal value in history
     db.session.add(history_entry)
     
     db.session.commit()
 
     return jsonify({
-        "signal_range": signal_range,
+        "signal_value": signal_value,
         "tokens_remaining": tokens_remaining - cost_from_regular,
         "cost": cost
     })
@@ -174,7 +170,7 @@ def launch_product():
             return jsonify({"error": "You have already launched products in both markets this round."}), 400
 
         tokens_remaining = calculate_remaining_tokens(user_id)
-        launch_cost = 4  # 2 tokens per market
+        launch_cost = 8.0  # 4 tokens per market, total 8 for dual
 
         if tokens_remaining < launch_cost:
             return jsonify({
@@ -189,10 +185,12 @@ def launch_product():
             return jsonify({"error": "Invalid Market A."}), 400
 
         demand_a = true_vals_a["demand"]
-        revenue_a = max(0, (price_a * 0.5 + quality_a * 0.5) * demand_a / 100)
+        idealprice_a = true_vals_a["price"]
+        idealquality_a = true_vals_a["quality"]
+        revenue_a = float(demand_a * np.exp(-0.05 * (price_a - idealprice_a) ** 2) * np.exp(-0.05 * (quality_a - idealquality_a) ** 2))
         cost_a = 2 + price_a * 0.1 + quality_a * 0.05
-        profit_a = revenue_a - cost_a
-        market_share_a = revenue_a / (demand_a * 1.5)
+        profit_a = float(revenue_a - cost_a)
+        market_share_a = float(revenue_a / (demand_a * 1.5))
 
         launch_a = ExperimentLaunch(
             user_id=user_id,
@@ -214,10 +212,12 @@ def launch_product():
             return jsonify({"error": "Invalid Market B."}), 400
 
         demand_b = true_vals_b["demand"]
-        revenue_b = max(0, (price_b * 0.5 + quality_b * 0.5) * demand_b / 100)
-        cost_b = 2 + price_b * 0.1 + quality_b * 0.05
-        profit_b = revenue_b - cost_b
-        market_share_b = revenue_b / (demand_b * 1.5)
+        idealprice_b = true_vals_b["price"]
+        idealquality_b = true_vals_b["quality"]
+        revenue_b = float(demand_b * np.exp(-0.05 * (price_b - idealprice_b) ** 2) * np.exp(-0.05 * (quality_b - idealquality_b) ** 2))
+        cost_b = 2 
+        profit_b = float(revenue_b - cost_b)
+        market_share_b = float(revenue_b / (demand_b * 1.5))
 
         launch_b = ExperimentLaunch(
             user_id=user_id,
@@ -233,6 +233,11 @@ def launch_product():
         )
         db.session.add(launch_b)
 
+        # Calculate totals 
+        total_revenue = revenue_a + revenue_b
+        total_cost = cost_a + cost_b
+        total_profit = profit_a + profit_b
+
         # Add history entry for dual market launch
         history_entry = ExperimentHistory(
             user_id=user_id,
@@ -246,7 +251,7 @@ def launch_product():
             revenue=total_revenue,
             cost=total_cost,
             profit=total_profit,
-            market_share=(market_share_a + market_share_b) / 2,
+            market_share=float((market_share_a + market_share_b) / 2),
             tokens_spent=launch_cost,
             timestamp=datetime.utcnow()
         )
@@ -254,16 +259,12 @@ def launch_product():
 
         db.session.commit()
 
-        total_revenue = revenue_a + revenue_b
-        total_cost = cost_a + cost_b
-        total_profit = profit_a + profit_b
-
         return jsonify({
             "revenue": total_revenue,
             "cost": total_cost,
             "net_profit": total_profit,
             "tokens_remaining": tokens_remaining - launch_cost,
-            "market_share": (market_share_a + market_share_b) / 2
+            "market_share": float((market_share_a + market_share_b) / 2)
         })
 
     else:
@@ -280,7 +281,7 @@ def launch_product():
 
         # Calculate remaining tokens using helper function
         tokens_remaining = calculate_remaining_tokens(user_id)
-        launch_cost = 2  
+        launch_cost = 4.0  # 4 tokens for single market
 
         if tokens_remaining < launch_cost:
             return jsonify({
@@ -294,12 +295,13 @@ def launch_product():
         if not true_vals:
             return jsonify({"error": "Invalid market."}), 400
 
-        #formula - UPDATE WITH NEW FORMULA FROM PROF
         demand = true_vals["demand"]
-        revenue = max(0, (price * 0.5 + quality * 0.5) * demand / 100)
-        cost = launch_cost + price * 0.1 + quality * 0.05
-        profit = revenue - cost
-        market_share = revenue / (demand * 1.5) 
+        idealprice = true_vals["price"]
+        idealquality = true_vals["quality"]
+        revenue = float(demand * np.exp(-0.05 * (price - idealprice) ** 2) * np.exp(-0.05 * (quality - idealquality) ** 2))
+        cost = launch_cost
+        profit = float(revenue - cost)
+        market_share = float(revenue / (demand * 1.5)) 
 
         launch = ExperimentLaunch(
             user_id=user_id,
@@ -371,8 +373,7 @@ def experiment_status():
     signals_data = [{
         "signal_type": s.signal_type,
         "market": s.market,
-        "low": s.signal_low,
-        "high": s.signal_high,
+        "signal_value": s.signal_value,
         "cost": s.cost
     } for s in signals]
 
@@ -405,8 +406,7 @@ def experiment_status():
             "round": h.round,
             "market": h.market,
             "signal_type": h.signal_type,
-            "signal_low": h.signal_low,
-            "signal_high": h.signal_high,
+            "signal_value": h.signal_value,
             "price": h.price,
             "quality": h.quality,
             "price_a": h.price_a,  # Market A price for dual launches
@@ -517,7 +517,7 @@ def experiment_summary():
     total_revenue = sum(launch.revenue for launch in launches)
     total_cost = sum(launch.cost for launch in launches)
     total_profit = sum(launch.profit for launch in launches)
-    total_tokens_spent_launches = total_launches * 2  # Each launch costs 2 tokens
+    total_tokens_spent_launches = total_launches * 4  # Each launch costs 4 tokens
 
     # Get equity plan if exists
     equity_plan = ExperimentEquityPlan.query.filter_by(user_id=user_id).first()

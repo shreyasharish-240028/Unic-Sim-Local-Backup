@@ -25,15 +25,25 @@ interface LeftPanelProps {
   equityPlanSubmitted?: boolean;
 }
 
-export default function LeftPanel({ userId, selectedSignals, onSignalToggle, onConfirmSignals, onSkipSignals, disabled = false, onEquityPlanSubmit, onSubscriptionBought, tokensRemaining, subscriptionTokens, round, equityPlanSubmitted = false }: LeftPanelProps) {
+export default function LeftPanel({
+  userId,
+  selectedSignals,
+  onSignalToggle,
+  onConfirmSignals,
+  onSkipSignals,
+  disabled = false,
+  onEquityPlanSubmit,
+  onSubscriptionBought,
+  tokensRemaining,
+  subscriptionTokens,
+  round,
+  equityPlanSubmitted = false
+}: LeftPanelProps) {
   const isEvenUserId = userId % 2 === 0;
-  // Track the order in which each signal is selected
   const [selectionOrder, setSelectionOrder] = useState<string[]>([]);
 
-  // Helper to get a unique key for each signal
   const getSignalKey = (market: string, signal: string) => `${market}|||${signal}`;
 
-  // Custom toggle to update selectionOrder
   const handleSignalToggle = (market: string, signal: string) => {
     const key = getSignalKey(market, signal);
     const isSelected = selectedSignals[market]?.has(signal);
@@ -45,45 +55,37 @@ export default function LeftPanel({ userId, selectedSignals, onSignalToggle, onC
     onSignalToggle(market, signal);
   };
 
-  // Calculate total cost for selected signals
   const totalCost = selectionOrder.reduce((sum, _key, idx) => {
-    // First use subscription tokens
-    if (idx < subscriptionTokens) {
-      return sum + 1;
-    }
-    // After subscription tokens are used, regular tokens cost incrementally
-    const regularTokenIndex = idx - subscriptionTokens;
-    return sum + (regularTokenIndex + 1);
+    if (idx < subscriptionTokens) return sum + 1;
+    const n = idx - subscriptionTokens + 1;
+    return sum + (0.1 * n * n + 0.9 * n);
   }, 0);
 
-  // Calculate total available tokens (subscription + regular)
   const totalAvailableTokens = subscriptionTokens + tokensRemaining;
 
-  // Map: signalKey -> cost (for selected signals)
   const selectedSignalCostMap: Record<string, number> = {};
   selectionOrder.forEach((key, idx) => {
-    
     if (idx < subscriptionTokens) {
       selectedSignalCostMap[key] = 1;
     } else {
-      
-      const regularTokenIndex = idx - subscriptionTokens;
-      selectedSignalCostMap[key] = regularTokenIndex + 1;
+      const n = idx - subscriptionTokens + 1;
+      selectedSignalCostMap[key] = 0.1 * n * n + 0.9 * n;
     }
   });
-  // Calculate cost for next signal
-  const nextCost = selectionOrder.length < subscriptionTokens ? 1 : (selectionOrder.length - subscriptionTokens + 1);
+
+  const nextCost = selectionOrder.length < subscriptionTokens
+    ? 1
+    : 0.1 * (selectionOrder.length - subscriptionTokens + 1) ** 2 + 0.9 * (selectionOrder.length - subscriptionTokens + 1);
 
   return (
     <div className={`p-4 md:p-6 space-y-6 w-full max-w-xl mx-auto ${disabled ? 'opacity-50 pointer-events-none' : ''}`}>
-      {/* Header */}
       <div className="mb-2 flex flex-col items-center w-full">
         <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Signal Selection</h2>
         {round !== undefined && (
           <span className="text-sm text-gray-600 dark:text-gray-300 mt-1">Round {round}</span>
         )}
       </div>
-      {/* Token Information */}
+
       <div className="bg-gray-100 mt-12 dark:bg-gray-800 rounded-lg p-4 space-y-2">
         <div className="flex justify-between items-center">
           <span className="font-medium">Tokens Remaining:</span>
@@ -97,7 +99,6 @@ export default function LeftPanel({ userId, selectedSignals, onSignalToggle, onC
         )}
       </div>
 
-      {/* Conditional Plan Section */}
       {!equityPlanSubmitted && (
         <div className="border-b pb-4">
           {isEvenUserId ? (
@@ -132,7 +133,17 @@ export default function LeftPanel({ userId, selectedSignals, onSignalToggle, onC
                 >
                   {isSelected ? 'Selected' : 'Select'}
                   <div className="text-xs mt-1">
-                    ${isSelected ? selectedSignalCostMap[key] ?? 1 : nextCost}
+                    {(() => {
+                      if (isSelected) {
+                        return `$${(selectedSignalCostMap[key] ?? 1).toFixed(2)}`;
+                      } else {
+                        const idx = selectionOrder.length;
+                        const cost = idx < subscriptionTokens
+                          ? 1
+                          : 0.1 * (idx - subscriptionTokens + 1) ** 2 + 0.9 * (idx - subscriptionTokens + 1);
+                        return `$${cost.toFixed(2)}`;
+                      }
+                    })()}
                   </div>
                 </button>
               );
@@ -146,9 +157,11 @@ export default function LeftPanel({ userId, selectedSignals, onSignalToggle, onC
             disabled={disabled || totalCost > totalAvailableTokens} 
             className="w-full bg-black text-white hover:bg-green-700"
           >
-            {totalCost > 0 ? `Purchase Signals ($${totalCost})` : 'Purchase Signals'}
+            {totalCost > 0 ? `Purchase Signals ($${totalCost.toFixed(2)})` : 'Purchase Signals'}
           </Button>
-          <Button onClick={onSkipSignals} disabled={disabled} className="w-full bg-gray-400 text-white hover:bg-gray-500">Skip (No Signal)</Button>
+          <Button onClick={onSkipSignals} disabled={disabled} className="w-full bg-gray-400 text-white hover:bg-gray-500">
+            Skip (No Signal)
+          </Button>
         </div>
       </div>
     </div>

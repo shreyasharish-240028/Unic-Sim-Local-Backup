@@ -7,13 +7,6 @@ from auth_utils import token_required
 sandbox_bp = Blueprint('sandbox', __name__)
 
 
-def generate_signal_range(true_value: float, count: int, base_spread: float = 6.0):
-    spread = base_spread / np.sqrt(count + 1)
-    low = float(round(true_value - spread, 2))
-    high = float(round(true_value + spread, 2))
-    return {"low": low, "high": high}
-
-
 def calculate_remaining_tokens(user_id: int) -> int:
 
     total_tokens_used_signals = db.session.query(db.func.sum(SandboxSignal.cost)).filter_by(
@@ -38,6 +31,16 @@ def calculate_remaining_tokens(user_id: int) -> int:
 TRUE_MARKET_VALUES = {
     "Market A": {"price": 65, "quality": 80, "demand": 70},
     "Market B": {"price": 45, "quality": 60, "demand": 50},
+}
+
+
+FIXED_SIGNALS = {
+    "price_market_A":    [65.0, 64.5, 66.0, 65.2, 64.8, 66.1],
+    "quality_market_A":  [80.0, 79.5, 81.0, 80.2, 79.8, 81.1],
+    "demand_market_A":   [70.0, 69.5, 71.0, 70.2, 69.8, 71.1],
+    "price_market_B":    [45.0, 44.5, 46.0, 45.2, 44.8, 46.1],
+    "quality_market_B":  [60.0, 59.5, 61.0, 60.2, 59.8, 61.1],
+    "demand_market_B":   [50.0, 49.5, 51.0, 50.2, 49.8, 51.1],
 }
 
 
@@ -74,22 +77,27 @@ def buy_signal():
         signal_type=signal_type
     ).count()
 
+    # Count how many signals have already been purchased this round (including this one)
+    signals_this_round = SandboxSignal.query.filter_by(
+        user_id=user_id,
+        round=round_num
+    ).count()
+    idx = signals_this_round  # 0-based index for the signal being purchased now
+
     subscription = SandBoxSubscriptionTokens.query.filter_by(user_id=user_id).first()
     subscription_tokens = subscription.subscription_tokens if subscription else 0
 
     tokens_remaining = calculate_remaining_tokens(user_id)
     
-    # Determine cost based on available tokens
-    if subscription_tokens > 0:
-        # If subscription tokens available, cost is always 1
-        cost = 1
-        cost_from_subscription = 1
-        cost_from_regular = 0
+    # Calculate cost using the frontend formula
+    if idx < subscription_tokens:
+        cost = 1.0
+        cost_from_subscription = 1.0
+        cost_from_regular = 0.0
     else:
-        # If no subscription tokens, use regular token cost increment
-        # Only count signals paid with regular tokens for the increment
-        cost = previous_signals_with_regular_tokens + 1
-        cost_from_subscription = 0
+        n = idx - subscription_tokens + 1
+        cost = 0.1 * n * n + 0.9 * n
+        cost_from_subscription = 0.0
         cost_from_regular = cost
     
     total_available_tokens = tokens_remaining + subscription_tokens
@@ -105,34 +113,31 @@ def buy_signal():
     if subscription and cost_from_subscription > 0:
         subscription.subscription_tokens -= cost_from_subscription
 
-    true_value = TRUE_MARKET_VALUES.get(market, {}).get(signal_type)
-    if true_value is None:
-        return jsonify({"error": "Invalid market or signal type."}), 400
+    # Get the fixed value for this signal type and round
+    # round_num is 1-indexed, so subtract 1 for list index
+    fixed_values = FIXED_SIGNALS.get(signal_type)
+    if not fixed_values or round_num < 1 or round_num > 6:
+        return jsonify({"error": "Invalid signal type or round."}), 400
+    signal_value = fixed_values[round_num - 1]
 
-    signal_range = generate_signal_range(true_value, total_previous_signals)
-
-    
     new_signal = SandboxSignal(
         user_id=user_id,
         round=round_num,
         market=market,
         signal_type=signal_type,
-        signal_low=signal_range["low"],
-        signal_high=signal_range["high"],
+        signal_value=signal_value,  # Store the signal value
         cost=cost_from_regular,  # Only log the cost covered by regular tokens
         timestamp=datetime.utcnow()
     )
     db.session.add(new_signal)
     
-
     history_entry = SandboxHistory(
         user_id=user_id,
         round=round_num,
         action_type='signal_purchase',
         market=market,
         signal_type=signal_type,
-        signal_low=signal_range["low"],
-        signal_high=signal_range["high"],
+        signal_value=signal_value,  # Store the signal value in history
         tokens_spent=cost, 
         timestamp=datetime.utcnow()
     )
@@ -141,7 +146,7 @@ def buy_signal():
     db.session.commit()
 
     return jsonify({
-        "signal_range": signal_range,
+        "signal_value": signal_value,
         "tokens_remaining": tokens_remaining - cost_from_regular,
         "cost": cost
     })
@@ -183,13 +188,13 @@ def launch_product():
     
 
     if market == "Market A and B":
-        launch_cost = 4
+        launch_cost = 8.0
         
         # Validate dual market data
         if not all([round_num, price_a is not None, quality_a is not None, price_b is not None, quality_b is not None]):
             return jsonify({"error": "Please fill in all required fields for both Market A and Market B."}), 400
     else:
-        launch_cost = 2
+        launch_cost = 4.0
         
         # Validate single market data
         if not all([round_num, market, price is not None, quality is not None]):
@@ -217,7 +222,7 @@ def launch_product():
             
         demand_a = true_vals_a["demand"]
         revenue_a = max(0, (price_a * 0.5 + quality_a * 0.5) * demand_a / 100)
-        cost_a = 1 + price_a * 0.1 + quality_a * 0.05  # 1 token cost per market
+        cost_a = 4.0 + price_a * 0.1 + quality_a * 0.05  # 4 tokens per market
         profit_a = revenue_a - cost_a
         market_share_a = revenue_a / (demand_a * 1.5)
         
@@ -242,7 +247,7 @@ def launch_product():
             
         demand_b = true_vals_b["demand"]
         revenue_b = max(0, (price_b * 0.5 + quality_b * 0.5) * demand_b / 100)
-        cost_b = 1 + price_b * 0.1 + quality_b * 0.05  
+        cost_b = 4.0 + price_b * 0.1 + quality_b * 0.05  
         profit_b = revenue_b - cost_b
         market_share_b = revenue_b / (demand_b * 1.5)
         
@@ -397,8 +402,7 @@ def sandbox_status():
     signals_data = [{
         "signal_type": s.signal_type,
         "market": s.market,
-        "low": s.signal_low,
-        "high": s.signal_high,
+        "signal_value": s.signal_value,
         "cost": s.cost
     } for s in signals]
 
@@ -450,8 +454,7 @@ def sandbox_status():
             "round": h.round,
             "market": h.market,
             "signal_type": h.signal_type,
-            "signal_low": h.signal_low,
-            "signal_high": h.signal_high,
+            "signal_value": h.signal_value,
             "price": h.price,
             "quality": h.quality,
             "price_a": h.price_a,  # Market A price for dual launches

@@ -17,8 +17,7 @@ interface HistoryItem {
   round: number;
   market: string;
   signal_type?: string;
-  signal_low?: number;
-  signal_high?: number;
+  signal_value?: number;
   price?: number;
   quality?: number;
   price_a?: number;  // Market A price for dual launches
@@ -42,7 +41,7 @@ interface StatusResponse {
   tokens_remaining: number;
   subscription_tokens: number;
   equity_plan_submitted: boolean;
-  signals: { signal_type: string; market: string; low: number; high: number; cost: number }[];
+  signals: { signal_type: string; market: string; signal_value: number; cost: number }[];
   launch?: {
     price: number;
     quality: number;
@@ -54,12 +53,21 @@ interface StatusResponse {
   history: HistoryItem[];
 }
 
+// Remove any duplicate or outdated Signal interface definitions above
+// The correct Signal interface is:
 interface Signal {
   signal_type: string;
   market: string;
-  low: number;
-  high: number;
+  signal_value: number;
   cost: number;
+}
+
+// Helper to map backend signal_type keys to user-friendly names
+function getDisplaySignalName(signalTypeKey: string) {
+  if (signalTypeKey.startsWith('price')) return 'Price';
+  if (signalTypeKey.startsWith('quality')) return 'Quality';
+  if (signalTypeKey.startsWith('demand')) return 'Demand';
+  return signalTypeKey;
 }
 
 export default function ExperimentPage() {
@@ -208,19 +216,19 @@ export default function ExperimentPage() {
       feedback[market] = {};
       for (const signal of selectedSignals[market]) {
         try {
+          const signalTypeKey = `${signal.toLowerCase().replace(' signal', '')}_market_${market.split(' ')[1]}`;
           const response = await axios.post(
             `${serverUrl}/experiment/buy-signal`,
             {
               round: status.round,
               market,
-              signal_type: signal.toLowerCase().replace(" signal", ""),
+              signal_type: signalTypeKey,
             },
             { withCredentials: true }
           );
           const data = response.data;
-          const low = data.signal_range?.low?.toFixed(2) ?? "N/A";
-          const high = data.signal_range?.high?.toFixed(2) ?? "N/A";
-          feedback[market][signal] = `Range: [${low} - ${high}]`;
+          const value = data.signal_value !== undefined ? data.signal_value.toFixed(2) : "N/A";
+          feedback[market][signal] = `Value: ${value}`;
         } catch (error: unknown) {
           const errorMessage = error instanceof Error ? error.message : "Failed to buy signal.";
           feedback[market][signal] = errorMessage;
@@ -328,7 +336,13 @@ export default function ExperimentPage() {
         if (backendError.includes("Insufficient tokens")) {
           const required = error.response.data.required || 0;
           const available = error.response.data.available || 0;
-          errorMessage = `Insufficient tokens. You need ${required} tokens but only have ${available} tokens remaining.`;
+          let launchTypeMsg = '';
+          if (market === 'Market A and B') {
+            launchTypeMsg = 'Launching in both markets requires 8 tokens.';
+          } else {
+            launchTypeMsg = 'Launching in a single market requires 4 tokens.';
+          }
+          errorMessage = `Insufficient tokens. You need ${required} tokens but only have ${available} tokens remaining. ${launchTypeMsg}`;
         } else if (backendError.includes("already launched")) {
           errorMessage = "You have already launched a product in this round.";
         } else if (backendError.includes("required fields")) {
@@ -372,20 +386,25 @@ export default function ExperimentPage() {
 
   const formatHistoryForDisplay = (history: HistoryItem[]) => {
     return history.map((item) => {
+      const tokensSpentStr = (typeof item.tokens_spent === 'number' && !isNaN(item.tokens_spent))
+        ? item.tokens_spent.toFixed(2)
+        : 'N/A';
       if (item.action_type === 'signal_purchase') {
-        return `Round ${item.round}: Bought ${item.signal_type} signal in ${item.market} → [${item.signal_low}-${item.signal_high}] (${item.tokens_spent} tokens)`;
+        const valueStr = (typeof item.signal_value === 'number' && !isNaN(item.signal_value))
+          ? item.signal_value.toFixed(2)
+          : 'N/A';
+        return `Round ${item.round}: Bought ${getDisplaySignalName(item.signal_type || '')} in ${item.market} → Value: ${valueStr} (${tokensSpentStr} tokens)`;
       } else if (item.action_type === 'product_launch') {
         if (item.market === "Market A and B" && item.price_a !== undefined && item.quality_a !== undefined && item.price_b !== undefined && item.quality_b !== undefined) {
           // Dual market launch
-          return `Round ${item.round}: Launched in Market A (Price ${item.price_a}, Quality ${item.quality_a}) and Market B (Price ${item.price_b}, Quality ${item.quality_b}) → Profit: ${item.profit?.toFixed(2)} (${item.tokens_spent} tokens)`;
+          return `Round ${item.round}: Launched in Market A (Price ${item.price_a}, Quality ${item.quality_a}) and Market B (Price ${item.price_b}, Quality ${item.quality_b}) → Profit: ${typeof item.profit === 'number' && !isNaN(item.profit) ? item.profit.toFixed(2) : 'N/A'} (${tokensSpentStr} tokens)`;
         } else {
           // Single market launch
-          return `Round ${item.round}: Launched product in ${item.market} at Price ${item.price} and Quality ${item.quality} → Profit: ${item.profit?.toFixed(2)} (${item.tokens_spent} tokens)`;
+          return `Round ${item.round}: Launched product in ${item.market} at Price ${item.price} and Quality ${item.quality} → Profit: ${typeof item.profit === 'number' && !isNaN(item.profit) ? item.profit.toFixed(2) : 'N/A'} (${tokensSpentStr} tokens)`;
         }
       } else if (item.action_type === 'equity_plan') {
         return `Round ${item.round}: Equity plan for ${item.equity_percentage}%, received ${item.equity_tokens_earned} tokens`;
       } else if (item.action_type === 'sub_purchase') {
-
         const planDetails = item.signal_type?.split('_') || [];
         const planName = planDetails[0] || 'Unknown';
         const tokens = planDetails[1] || '0';
@@ -439,7 +458,30 @@ export default function ExperimentPage() {
     );
   }
 
-  // Main experiment UI after signal selection
+  // Compute which markets have already been launched in any round
+  let disabledMarkets: string[] = [];
+  if (status) {
+    // Find all product launches
+    const launches = status.history.filter(h => h.action_type === 'product_launch');
+    const launchedMarkets = new Set<string>();
+    let launchedDual = false;
+    for (const l of launches) {
+      if (l.market === 'Market A and B') {
+        launchedDual = true;
+      } else if (l.market === 'Market A' || l.market === 'Market B') {
+        launchedMarkets.add(l.market);
+      }
+    }
+    if (launchedDual) {
+      disabledMarkets = ['Market A', 'Market B', 'Market A and B'];
+    } else {
+      if (launchedMarkets.has('Market A')) disabledMarkets.push('Market A');
+      if (launchedMarkets.has('Market B')) disabledMarkets.push('Market B');
+      // If either single market is launched, also disable dual
+      if (disabledMarkets.includes('Market A') || disabledMarkets.includes('Market B')) disabledMarkets.push('Market A and B');
+    }
+  }
+
   return (
     <div className="flex flex-col min-h-screen">
       <main className="flex flex-grow flex-col md:flex-row">
@@ -456,6 +498,8 @@ export default function ExperimentPage() {
             feedbackMessage={feedbackMessage}
             tokensRemaining={status.tokens_remaining}
             disabled={stage !== 'product-launch'}
+            disabledMarkets={disabledMarkets}
+            totalProfit={status.history.filter(h => h.action_type === 'product_launch' && typeof h.profit === 'number').reduce((sum, h) => sum + (h.profit || 0), 0)}
           />
         </div>
         <div className="flex-1">
@@ -477,14 +521,17 @@ export default function ExperimentPage() {
                     latest[key] = {
                       signal_type: h.signal_type,
                       market: h.market,
-                      low: h.signal_low || 0,
-                      high: h.signal_high || 0,
+                      signal_value: h.signal_value ?? 0,
                       cost: h.tokens_spent,
                     };
                   }
                 }
               }
-              return Object.values(latest);
+              return Object.values(latest).map(signal => ({
+                ...signal,
+                // Map signal_type to display name for the table
+                signal_type: getDisplaySignalName(signal.signal_type)
+              }));
             })()}
             actionsTaken={formatHistoryForDisplay(status.history)}
             onNextRound={onNextRound}

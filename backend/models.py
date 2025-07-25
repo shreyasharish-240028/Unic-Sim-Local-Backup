@@ -93,7 +93,7 @@ class EquityPlan(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, nullable=False)
     percentage = db.Column(db.Integer, nullable=False)
-    tokens = db.Column(db.Integer, nullable=False)
+    tokens = db.Column(db.Float, nullable=False)
     submitted_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 class SandboxSignal(db.Model):
@@ -104,9 +104,8 @@ class SandboxSignal(db.Model):
     round = db.Column(db.Integer, nullable=False)
     market = db.Column(db.String(50), nullable=False)
     signal_type = db.Column(db.String(20), nullable=False)  # 'price', 'quality', 'demand'
-    signal_low = db.Column(db.Float, nullable=False)
-    signal_high = db.Column(db.Float, nullable=False)
-    cost = db.Column(db.Integer, nullable=False, default=1)
+    signal_value = db.Column(db.Float, nullable=True)  
+    cost = db.Column(db.Float, nullable=False, default=1.0)
     timestamp = db.Column(db.DateTime, nullable=False)
 
 
@@ -138,8 +137,8 @@ class SandboxHistory(db.Model):
     action_type = db.Column(db.String(20), nullable=False)  # 'signal_purchase', 'product_launch'
     market = db.Column(db.String(50), nullable=True)  # nullable for some actions
     signal_type = db.Column(db.String(20), nullable=True)  # nullable for launch actions
-    signal_low = db.Column(db.Float, nullable=True)
-    signal_high = db.Column(db.Float, nullable=True)
+
+    signal_value = db.Column(db.Float, nullable=True) 
     price = db.Column(db.Float, nullable=True)  # nullable for signal actions
     quality = db.Column(db.Float, nullable=True)  # nullable for signal actions
     # Dual market launch fields
@@ -148,10 +147,10 @@ class SandboxHistory(db.Model):
     price_b = db.Column(db.Float, nullable=True)  # Market B price for dual launches
     quality_b = db.Column(db.Float, nullable=True)  # Market B quality for dual launches
     revenue = db.Column(db.Float, nullable=True)
-    cost = db.Column(db.Float, nullable=True)
+    cost = db.Column(db.Float, nullable=True, default=0.0)
     profit = db.Column(db.Float, nullable=True)
     market_share = db.Column(db.Float, nullable=True)
-    tokens_spent = db.Column(db.Integer, nullable=False, default=0)
+    tokens_spent = db.Column(db.Float, nullable=False, default=0.0)
     timestamp = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
 
 class ComprehensionReinforcementQuestion(db.Model):
@@ -167,7 +166,7 @@ class SandBoxSubscriptionTokens(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, nullable=False)
-    subscription_tokens = db.Column(db.Integer, nullable=False)
+    subscription_tokens = db.Column(db.Float, nullable=False)
     submitted_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 # Experiment-specific tables
@@ -179,9 +178,8 @@ class ExperimentSignal(db.Model):
     round = db.Column(db.Integer, nullable=False)
     market = db.Column(db.String(50), nullable=False)
     signal_type = db.Column(db.String(20), nullable=False)  # 'price', 'quality', 'demand'
-    signal_low = db.Column(db.Float, nullable=False)
-    signal_high = db.Column(db.Float, nullable=False)
-    cost = db.Column(db.Integer, nullable=False, default=1)
+    signal_value = db.Column(db.Float, nullable=True)  
+    cost = db.Column(db.Float, nullable=False, default=1.0)
     timestamp = db.Column(db.DateTime, nullable=False)
 
 
@@ -213,8 +211,7 @@ class ExperimentHistory(db.Model):
     action_type = db.Column(db.String(20), nullable=False)  # 'signal_purchase', 'product_launch'
     market = db.Column(db.String(50), nullable=True)  # nullable for some actions
     signal_type = db.Column(db.String(20), nullable=True)  # nullable for launch actions
-    signal_low = db.Column(db.Float, nullable=True)
-    signal_high = db.Column(db.Float, nullable=True)
+    signal_value = db.Column(db.Float, nullable=True)  
     price = db.Column(db.Float, nullable=True)  # nullable for signal actions
     quality = db.Column(db.Float, nullable=True)  # nullable for signal actions
     # Dual market launch fields
@@ -223,10 +220,10 @@ class ExperimentHistory(db.Model):
     price_b = db.Column(db.Float, nullable=True)  # Market B price for dual launches
     quality_b = db.Column(db.Float, nullable=True)  # Market B quality for dual launches
     revenue = db.Column(db.Float, nullable=True)
-    cost = db.Column(db.Float, nullable=True)
+    cost = db.Column(db.Float, nullable=True, default=0.0)
     profit = db.Column(db.Float, nullable=True)
     market_share = db.Column(db.Float, nullable=True)
-    tokens_spent = db.Column(db.Integer, nullable=False, default=0)
+    tokens_spent = db.Column(db.Float, nullable=False, default=0.0)
     timestamp = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
 
 class ExperimentSubscriptionTokens(db.Model):
@@ -234,7 +231,7 @@ class ExperimentSubscriptionTokens(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, nullable=False)
-    subscription_tokens = db.Column(db.Integer, nullable=False)
+    subscription_tokens = db.Column(db.Float, nullable=False)
     submitted_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 class ExperimentEquityPlan(db.Model):
@@ -243,7 +240,7 @@ class ExperimentEquityPlan(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, nullable=False)
     percentage = db.Column(db.Integer, nullable=False)
-    tokens = db.Column(db.Integer, nullable=False)
+    tokens = db.Column(db.Float, nullable=False)
     submitted_at = db.Column(db.DateTime, default=datetime.utcnow)
 
     
