@@ -500,6 +500,9 @@ export default function ExperimentPage() {
             disabled={stage !== 'product-launch'}
             disabledMarkets={disabledMarkets}
             totalProfit={status.history.filter(h => h.action_type === 'product_launch' && typeof h.profit === 'number').reduce((sum, h) => sum + (h.profit || 0), 0)}
+            currentRound={status.round}
+            totalRounds={status.total_rounds}
+            actionsTaken={formatHistoryForDisplay(status.history)}
           />
         </div>
         <div className="flex-1">
