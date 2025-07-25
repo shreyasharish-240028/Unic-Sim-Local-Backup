@@ -186,7 +186,7 @@ export default function RightPanel({
           <p className="text-sm text-gray-500 italic bg-white dark:bg-gray-900 p-4 rounded-lg border border-gray-200 dark:border-gray-700">No signals purchased this round.</p>
         )}
       </div>
-
+{/* -----------------------------------------------------
       <div className="mb-6">
         <div className="flex justify-between items-center mb-3">
           <h3 className="text-lg font-semibold text-gray-800 dark:text-white">Actions Taken</h3>
@@ -218,7 +218,14 @@ export default function RightPanel({
           )}
         </div>
       </div>
-
+----------------------------------------------- */}
+      <div className="flex justify-center mb-6">
+        <img
+          src= "/images/SandboxPicture1.png"
+          alt= "Color Code for Signal Ranges"
+          className= "max-w-full h-auto rounded-md shadow-md"
+        />
+      </div>
       <div>
         {isFinalRound ? (
           <Button

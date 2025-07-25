@@ -27,6 +27,11 @@ interface CenterPanelProps {
   hasLaunched: boolean;
   feedbackMessage?: string;
   tokensRemaining: number;
+
+  currentRound: number;
+  totalRounds: number;
+  actionsTaken: string[];
+
   disabled?: boolean;
 }
 
@@ -41,6 +46,11 @@ export default function CenterPanel({
   hasLaunched,
   feedbackMessage,
   tokensRemaining,
+
+  currentRound,
+  totalRounds,
+  actionsTaken,
+  
   disabled = false,
 }: CenterPanelProps) {
   const [showConfirm, setShowConfirm] = useState(false);
@@ -48,6 +58,28 @@ export default function CenterPanel({
   const [qualityA, setQualityA] = useState<number | "">("");
   const [priceB, setPriceB] = useState<number | "">("");
   const [qualityB, setQualityB] = useState<number | "">("");
+  const [showFullHistory, setShowFullHistory] = useState(false);
+  const isFinalRound = currentRound === totalRounds;
+
+  // Parse actions to determine which round they belong to//
+  const parseActionRound = (action: string): number => {
+    const match = action.match(/Round (\d+):/);
+    return match ? parseInt(match[1]) : 0;
+  };
+
+  // Filter actions to show only current and previous round by default//
+  const getVisibleActions = () => {
+    if (showFullHistory) {
+      return actionsTaken;
+    }
+    return actionsTaken.filter(action => {
+      const actionRound = parseActionRound(action);
+      return actionRound === currentRound || actionRound === currentRound - 1;
+    });
+  };
+
+  const visibleActions = getVisibleActions();
+  const hasMoreHistory = actionsTaken.length > visibleActions.length;
 
   const isDualMarket = selectedMarket === "Market A and B";
   
@@ -225,6 +257,38 @@ export default function CenterPanel({
           </div>
         </div>
       )}
+
+      <div className="mb-6">
+        <div className="flex justify-between items-center mb-3">
+          <h3 className="text-lg font-semibold text-gray-800 dark:text-white">Actions Taken</h3>
+          {hasMoreHistory && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShowFullHistory(!showFullHistory)}
+              className="text-xs px-3 py-1 h-auto border-gray-300 dark:border-gray-600"
+            >
+              {showFullHistory ? 'Show Recent' : 'Show All History'}
+            </Button>
+          )}
+        </div>
+        <div className="bg-white dark:bg-gray-900 p-4 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700">
+          <ul className="list-disc list-inside text-sm text-gray-700 dark:text-gray-300 space-y-1">
+            {visibleActions.length > 0 ? (
+              visibleActions.map((action, idx) => (
+                <li key={idx} className="py-1">{action}</li>
+              ))
+            ) : (
+              <li>No actions taken this round.</li>
+            )}
+          </ul>
+          {!showFullHistory && hasMoreHistory && (
+            <p className="text-xs text-gray-500 mt-3 italic border-t border-gray-100 dark:border-gray-700 pt-2">
+              Showing recent actions only. Click &quot;Show All History&quot; to see all rounds.
+            </p>
+          )}
+        </div>
+      </div>
 
       {/* Launch Button with Confirmation */}
       <Dialog open={showConfirm} onOpenChange={setShowConfirm}>

@@ -133,6 +133,16 @@ export default function VidQuiz(){
                 </h2>
                 <div className="flex-1">
                     <Video ref = {videoRef} src={vid1} onEnded ={handleVideoEnd} className="w-full h-full"/>
+
+
+                    {/*SKIP BUTTON REMOVE BEFORE FINAL DEPLOY*/}
+                    <div className="mt-4">
+                        <button onClick= {() => router.push("/sandbox")}
+                        className = "bg-teal-500 hover:bg-teal-900 dark:bg-slate-200 hover:bg-slate-700 text-white dark:text-black font-semibold px-4 py-2 rounded shadow-md transition-colors"
+                        >
+                            Skip to Sandbox
+                        </button>
+                    </div>
                 </div>
             </div>
 
