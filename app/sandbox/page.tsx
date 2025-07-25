@@ -200,12 +200,14 @@ export default function SandboxPage() {
       feedback[market] = {};
       for (const signal of selectedSignals[market]) {
         try {
+          // Compose the correct signal_type key for the backend
+          const signalTypeKey = `${signal.toLowerCase().replace(' signal', '')}_market_${market.split(' ')[1]}`;
           const response = await axios.post(
             `${serverUrl}/sandbox/buy-signal`,
             {
               round: status.round,
               market,
-              signal_type: signal.toLowerCase().replace(" signal", ""),
+              signal_type: signalTypeKey,
             },
             { withCredentials: true }
           );
@@ -226,7 +228,7 @@ export default function SandboxPage() {
       localStorage.setItem('sandbox-current-stage', 'product-launch');
     }
     
-    fetchStatus();
+    await fetchStatus();
   };
 
   const handleSkipSignals = () => {
@@ -479,6 +481,9 @@ export default function SandboxPage() {
             disabled={stage !== 'product-launch'}
             disabledMarkets={disabledMarkets}
             totalProfit={status.history.filter(h => h.action_type === 'product_launch' && typeof h.profit === 'number').reduce((sum, h) => sum + (h.profit || 0), 0)}
+            currentRound={status.round}
+            totalRounds={status.total_rounds}
+            actionsTaken={formatHistoryForDisplay(status.history)}
           />
         </div>
         <div className="flex-1">
