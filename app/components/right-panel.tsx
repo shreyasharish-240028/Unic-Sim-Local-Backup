@@ -8,8 +8,7 @@ import React from "react";
 interface Signal {
   signal_type: string;
   market: string;
-  low: number;
-  high: number;
+  signal_value: number;
   cost: number;
 }
 
@@ -110,7 +109,7 @@ export default function RightPanel({
           <p><strong>Subscription Tokens:</strong> {subscriptionTokens}</p>
         )}
         <p><strong>Rounds:</strong> {currentRound} / {totalRounds}</p>
-        <p><strong>Profit:</strong> {totalProfit.toFixed(2)}</p>
+        <p><strong>Revenue:</strong> {totalProfit.toFixed(2)}</p>
       </div>
 
       <div className="mb-6">
@@ -122,7 +121,7 @@ export default function RightPanel({
                 <tr className="bg-gray-100 dark:bg-gray-800">
                   <th className="border-b border-gray-200 dark:border-gray-700 px-2 py-2 text-left font-semibold text-gray-700 dark:text-gray-300">Market</th>
                   <th className="border-b border-gray-200 dark:border-gray-700 px-2 py-2 text-left font-semibold text-gray-700 dark:text-gray-300">Signal Type</th>
-                  <th className="border-b border-gray-200 dark:border-gray-700 px-2 py-2 text-left font-semibold text-gray-700 dark:text-gray-300">Range</th>
+                  <th className="border-b border-gray-200 dark:border-gray-700 px-2 py-2 text-left font-semibold text-gray-700 dark:text-gray-300">Value</th>
                 </tr>
               </thead>
               <tbody>
@@ -158,7 +157,7 @@ export default function RightPanel({
                         <td className="border-b border-gray-100 dark:border-gray-700 px-2 py-1 font-medium text-gray-900 dark:text-white">Market A</td>
                         <td className="border-b border-gray-100 dark:border-gray-700 px-2 py-1 capitalize text-gray-700 dark:text-gray-300">{signal.signal_type}</td>
                         <td className="border-b border-gray-100 dark:border-gray-700 px-2 py-1 text-gray-700 dark:text-gray-300">
-                          [{signal.low?.toFixed(2) || 'N/A'} - {signal.high?.toFixed(2) || 'N/A'}]
+                          {signal.signal_value !== undefined ? signal.signal_value.toFixed(2) : 'N/A'}
                         </td>
                       </tr>
                     );
@@ -171,7 +170,7 @@ export default function RightPanel({
                         <td className="border-b border-gray-100 dark:border-gray-700 px-2 py-1 font-medium text-gray-900 dark:text-white">Market B</td>
                         <td className="border-b border-gray-100 dark:border-gray-700 px-2 py-1 capitalize text-gray-700 dark:text-gray-300">{signal.signal_type}</td>
                         <td className="border-b border-gray-100 dark:border-gray-700 px-2 py-1 text-gray-700 dark:text-gray-300">
-                          [{signal.low?.toFixed(2) || 'N/A'} - {signal.high?.toFixed(2) || 'N/A'}]
+                          {signal.signal_value !== undefined ? signal.signal_value.toFixed(2) : 'N/A'}
                         </td>
                       </tr>
                     );
