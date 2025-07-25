@@ -28,6 +28,27 @@ interface CenterPanelProps {
   feedbackMessage?: string;
   tokensRemaining: number;
   disabled?: boolean;
+  disabledMarkets?: string[];
+  totalProfit: number;
+}
+
+// Helper to determine the reason for disabling each market
+function getMarketDisableReason(market: string, disabledMarkets: string[]): 'launch' | 'unavailable' | undefined {
+  // If dual market is disabled, it is unavailable if either single market is launched
+  if (market === 'Market A and B' && disabledMarkets.includes('Market A and B')) {
+    if (disabledMarkets.includes('Market A') || disabledMarkets.includes('Market B')) {
+      return 'unavailable';
+    }
+    return 'launch';
+  }
+  // If single market is disabled and dual is also disabled, single is unavailable
+  if ((market === 'Market A' || market === 'Market B') && disabledMarkets.includes(market)) {
+    if (disabledMarkets.includes('Market A and B')) {
+      return 'unavailable';
+    }
+    return 'launch';
+  }
+  return undefined;
 }
 
 export default function CenterPanel({
@@ -42,6 +63,8 @@ export default function CenterPanel({
   feedbackMessage,
   tokensRemaining,
   disabled = false,
+  disabledMarkets = [],
+  totalProfit,
 }: CenterPanelProps) {
   const [showConfirm, setShowConfirm] = useState(false);
   const [priceA, setPriceA] = useState<number | "">("");
@@ -86,6 +109,9 @@ export default function CenterPanel({
     }
   };
 
+  // Only show available markets
+  const availableMarkets = markets.filter(market => !disabledMarkets.includes(market));
+
   return (
     <div className="relative p-6 bg-white space-y-6 w-full max-w-lg rounded-lg dark:bg-gray-900">
       {disabled && (
@@ -93,181 +119,205 @@ export default function CenterPanel({
           <span className="text-lg font-semibold text-gray-500">Complete signal selection to continue</span>
         </div>
       )}
-      <h2 className="text-2xl font-bold text-center text-gray-800 dark:text-white">Product Configuration</h2>
-
-      {/* Market Selection */}
-      <div>
-        <label className="block font-medium mb-2">Choose Market</label>
-        <RadioGroup
-          value={selectedMarket}
-          onValueChange={setSelectedMarket}
-          disabled={disabled}
-          className="space-y-2"
-        >
-          {markets.map((market) => (
-            <div key={market} className="flex items-center space-x-2">
-              <RadioGroupItem value={market} id={market} />
-              <Label htmlFor={market} className="text-sm font-normal">
-                {market}
-              </Label>
-            </div>
-          ))}
-        </RadioGroup>
-      </div>
-
-      {/* Single Market Inputs */}
-      {!isDualMarket && (
-        <div className="border rounded-lg p-3 bg-gray-50 dark:bg-gray-800">
-          <h3 className="font-medium mb-2 text-sm">{selectedMarket}</h3>
-          <div className="space-y-2">
-            {/* Price Input */}
-            <div>
-              <label className="block text-sm mb-1">Price</label>
-              <Input
-                type="number"
-                placeholder="Enter price"
-                value={currentPrice}
-                onChange={(e) => {
-                  const value = e.target.value === "" ? "" : Number(e.target.value);
-                  setPrice(value);
-                }}
-                min={0}
-                disabled={disabled}
-              />
-            </div>
-
-            {/* Quality Input */}
-            <div>
-              <label className="block text-sm mb-1">Quality</label>
-              <Input
-                type="number"
-                placeholder="Enter quality"
-                value={currentQuality}
-                onChange={(e) => {
-                  const value = e.target.value === "" ? "" : Number(e.target.value);
-                  setQuality(value);
-                }}
-                min={0}
-                disabled={disabled}
-              />
-            </div>
+      {/* If no available markets, show profit */}
+      {availableMarkets.length === 0 ? (
+        <>
+          <h2 className="text-2xl font-bold text-center text-gray-800 dark:text-white">Launched in all markets</h2>
+          <div className="text-center text-green-700 dark:text-green-400 text-lg font-semibold mt-4">
+            Revenue: {totalProfit.toFixed(2)}
           </div>
-        </div>
-      )}
+        </>
+      ) : (
+        <>
+          <h2 className="text-2xl font-bold text-center text-gray-800 dark:text-white">Product Configuration</h2>
 
-      {/* Dual Market Inputs */}
-      {isDualMarket && (
-        <div className="space-y-4">
-          {/* Market A Section */}
-          <div className="border rounded-lg p-3 bg-gray-50 dark:bg-gray-800">
-            <h3 className="font-medium mb-2 text-sm">Market A</h3>
-            <div className="space-y-2">
-              <div>
-                <label className="block text-sm mb-1">Price</label>
-                <Input
-                  type="number"
-                  placeholder="Enter price for Market A"
-                  value={priceA}
-                  onChange={(e) =>
-                    setPriceA(e.target.value === "" ? "" : Number(e.target.value))
-                  }
-                  min={0}
-                  disabled={disabled}
-                />
-              </div>
-              <div>
-                <label className="block text-sm mb-1">Quality</label>
-                <Input
-                  type="number"
-                  placeholder="Enter quality for Market A"
-                  value={qualityA}
-                  onChange={(e) =>
-                    setQualityA(e.target.value === "" ? "" : Number(e.target.value))
-                  }
-                  min={0}
-                  disabled={disabled}
-                />
-              </div>
-            </div>
+          {/* Market Selection */}
+          <div>
+            <label className="block font-medium mb-2">Choose Market</label>
+            <RadioGroup
+              value={selectedMarket}
+              onValueChange={setSelectedMarket}
+              disabled={disabled}
+              className="space-y-2"
+            >
+              {availableMarkets.map((market) => {
+                const isDisabled = disabled || false;
+                return (
+                  <div key={market} className="flex items-center space-x-2">
+                    <RadioGroupItem value={market} id={market} disabled={isDisabled} />
+                    <Label htmlFor={market} className="text-sm font-normal">
+                      {market}
+                    </Label>
+                  </div>
+                );
+              })}
+            </RadioGroup>
           </div>
 
-          {/* Market B Section */}
-          <div className="border rounded-lg p-3 bg-gray-50 dark:bg-gray-800">
-            <h3 className="font-medium mb-2 text-sm">Market B</h3>
-            <div className="space-y-2">
-              <div>
-                <label className="block text-sm mb-1">Price</label>
-                <Input
-                  type="number"
-                  placeholder="Enter price for Market B"
-                  value={priceB}
-                  onChange={(e) =>
-                    setPriceB(e.target.value === "" ? "" : Number(e.target.value))
-                  }
-                  min={0}
-                  disabled={disabled}
-                />
-              </div>
-              <div>
-                <label className="block text-sm mb-1">Quality</label>
-                <Input
-                  type="number"
-                  placeholder="Enter quality for Market B"
-                  value={qualityB}
-                  onChange={(e) =>
-                    setQualityB(e.target.value === "" ? "" : Number(e.target.value))
-                  }
-                  min={0}
-                  disabled={disabled}
-                />
-              </div>
+          {/* Only show the form if a market is selected and not disabled */}
+          {selectedMarket && !disabledMarkets.includes(selectedMarket) ? (
+            <>
+              {/* Single Market Inputs */}
+              {!isDualMarket && (
+                <div className="border rounded-lg p-3 bg-gray-50 dark:bg-gray-800">
+                  <h3 className="font-medium mb-2 text-sm">{selectedMarket}</h3>
+                  <div className="space-y-2">
+                    {/* Price Input */}
+                    <div>
+                      <label className="block text-sm mb-1">Price</label>
+                      <Input
+                        type="number"
+                        placeholder="Enter price"
+                        value={currentPrice}
+                        onChange={(e) => {
+                          const value = e.target.value === "" ? "" : Number(e.target.value);
+                          setPrice(value);
+                        }}
+                        min={0}
+                        disabled={disabled}
+                      />
+                    </div>
+
+                    {/* Quality Input */}
+                    <div>
+                      <label className="block text-sm mb-1">Quality</label>
+                      <Input
+                        type="number"
+                        placeholder="Enter quality"
+                        value={currentQuality}
+                        onChange={(e) => {
+                          const value = e.target.value === "" ? "" : Number(e.target.value);
+                          setQuality(value);
+                        }}
+                        min={0}
+                        disabled={disabled}
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Dual Market Inputs */}
+              {isDualMarket && (
+                <div className="space-y-4">
+                  {/* Market A Section */}
+                  <div className="border rounded-lg p-3 bg-gray-50 dark:bg-gray-800">
+                    <h3 className="font-medium mb-2 text-sm">Market A</h3>
+                    <div className="space-y-2">
+                      <div>
+                        <label className="block text-sm mb-1">Price</label>
+                        <Input
+                          type="number"
+                          placeholder="Enter price for Market A"
+                          value={priceA}
+                          onChange={(e) =>
+                            setPriceA(e.target.value === "" ? "" : Number(e.target.value))
+                          }
+                          min={0}
+                          disabled={disabled}
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm mb-1">Quality</label>
+                        <Input
+                          type="number"
+                          placeholder="Enter quality for Market A"
+                          value={qualityA}
+                          onChange={(e) =>
+                            setQualityA(e.target.value === "" ? "" : Number(e.target.value))
+                          }
+                          min={0}
+                          disabled={disabled}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Market B Section */}
+                  <div className="border rounded-lg p-3 bg-gray-50 dark:bg-gray-800">
+                    <h3 className="font-medium mb-2 text-sm">Market B</h3>
+                    <div className="space-y-2">
+                      <div>
+                        <label className="block text-sm mb-1">Price</label>
+                        <Input
+                          type="number"
+                          placeholder="Enter price for Market B"
+                          value={priceB}
+                          onChange={(e) =>
+                            setPriceB(e.target.value === "" ? "" : Number(e.target.value))
+                          }
+                          min={0}
+                          disabled={disabled}
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm mb-1">Quality</label>
+                        <Input
+                          type="number"
+                          placeholder="Enter quality for Market B"
+                          value={qualityB}
+                          onChange={(e) =>
+                            setQualityB(e.target.value === "" ? "" : Number(e.target.value))
+                          }
+                          min={0}
+                          disabled={disabled}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Launch Button with Confirmation */}
+              <Dialog open={showConfirm} onOpenChange={setShowConfirm}>
+                <DialogTrigger asChild>
+                  <Button
+                    className="w-full mt-4 bg-black text-white hover:bg-gray-700 dark:bg-white dark:text-black dark:hover:bg-gray-200"
+                    disabled={!canLaunch}
+                    onClick={handleLaunchClick}
+                  >
+                    Launch Product
+                  </Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Confirm Launch</DialogTitle>
+                  </DialogHeader>
+                  <div className="mb-2 text-center text-base font-semibold text-blue-700 dark:text-blue-300">
+                    Launch cost: {isDualMarket ? '8' : '4'} tokens
+                  </div>
+                  <p className="mb-4">
+                    Are you sure you want to launch your product with the following configuration? This action cannot be undone this round.
+                  </p>
+                  <div className="mb-4 p-3 bg-gray-50 dark:bg-gray-800 rounded">
+                    <p className="text-sm font-medium">{getLaunchDescription()}</p>
+                  </div>
+                  <DialogFooter className="flex justify-end space-x-2">
+                    <Button variant="secondary" onClick={() => setShowConfirm(false)}>
+                      Cancel
+                    </Button>
+                    <Button variant="destructive" onClick={handleConfirmLaunch} disabled={disabled}>
+                      Confirm Launch
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+
+              {!hasEnoughTokens && !hasLaunched && (
+                <div className="mt-2 text-center text-sm text-red-600 dark:text-red-500">
+                  You need at least 2 tokens to launch a product. You have {tokensRemaining} tokens remaining.
+                </div>
+              )}
+            </>
+          ) : null}
+
+          
+          {feedbackMessage && (
+            <div className="mt-4 text-center text-sm text-green-600 dark:text-green-500">
+              {feedbackMessage}
             </div>
-          </div>
-        </div>
-      )}
-
-      {/* Launch Button with Confirmation */}
-      <Dialog open={showConfirm} onOpenChange={setShowConfirm}>
-        <DialogTrigger asChild>
-          <Button
-            className="w-full mt-4 bg-black text-white hover:bg-gray-700 dark:bg-white dark:text-black dark:hover:bg-gray-200"
-            disabled={!canLaunch}
-            onClick={handleLaunchClick}
-          >
-            Launch Product
-          </Button>
-        </DialogTrigger>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Confirm Launch</DialogTitle>
-          </DialogHeader>
-          <p className="mb-4">
-            Are you sure you want to launch your product with the following configuration? This action cannot be undone this round.
-          </p>
-          <div className="mb-4 p-3 bg-gray-50 dark:bg-gray-800 rounded">
-            <p className="text-sm font-medium">{getLaunchDescription()}</p>
-          </div>
-          <DialogFooter className="flex justify-end space-x-2">
-            <Button variant="secondary" onClick={() => setShowConfirm(false)}>
-              Cancel
-            </Button>
-            <Button variant="destructive" onClick={handleConfirmLaunch} disabled={disabled}>
-              Confirm Launch
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {!hasEnoughTokens && !hasLaunched && (
-        <div className="mt-2 text-center text-sm text-red-600 dark:text-red-500">
-          You need at least 2 tokens to launch a product. You have {tokensRemaining} tokens remaining.
-        </div>
-      )}
-
-      {feedbackMessage && (
-        <div className="mt-2 text-center text-sm text-green-600 dark:text-green-500">
-          {feedbackMessage}
-        </div>
+          )}
+        </>
       )}
     </div>
   );
