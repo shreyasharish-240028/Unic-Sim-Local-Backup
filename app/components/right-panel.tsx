@@ -40,6 +40,14 @@ interface RightPanelProps {
   totalProfit: number;
 }
 
+// Helper to map backend signal_type keys to user-friendly names
+function getDisplaySignalName(signalTypeKey: string) {
+  if (signalTypeKey.startsWith('price')) return 'Price';
+  if (signalTypeKey.startsWith('quality')) return 'Quality';
+  if (signalTypeKey.startsWith('demand')) return 'Demand';
+  return signalTypeKey;
+}
+
 export default function RightPanel({
   userId,
   tokensRemaining,
@@ -55,7 +63,6 @@ export default function RightPanel({
   totalProfit,
 }: RightPanelProps) {
   const [isLoading, setIsLoading] = useState(false);
-  const [showFullHistory, setShowFullHistory] = useState(false);
   const router = useRouter();
   
   const isFinalRound = currentRound === totalRounds;
@@ -81,10 +88,6 @@ export default function RightPanel({
 
   // Filter actions to show only current and previous round by default
   const getVisibleActions = () => {
-    if (showFullHistory) {
-      return actionsTaken;
-    }
-    
     return actionsTaken.filter(action => {
       const actionRound = parseActionRound(action);
       return actionRound === currentRound || actionRound === currentRound - 1;
@@ -92,7 +95,6 @@ export default function RightPanel({
   };
 
   const visibleActions = getVisibleActions();
-  const hasMoreHistory = actionsTaken.length > visibleActions.length;
 
   return (
     <div className="relative p-6 w-full h-full bg-gray-50 dark:bg-gray-800">
@@ -155,7 +157,7 @@ export default function RightPanel({
                     rows.push(
                       <tr key={`marketA-${signal.signal_type}`} className="hover:bg-gray-50 dark:hover:bg-gray-800">
                         <td className="border-b border-gray-100 dark:border-gray-700 px-2 py-1 font-medium text-gray-900 dark:text-white">Market A</td>
-                        <td className="border-b border-gray-100 dark:border-gray-700 px-2 py-1 capitalize text-gray-700 dark:text-gray-300">{signal.signal_type}</td>
+                        <td className="border-b border-gray-100 dark:border-gray-700 px-2 py-1 capitalize text-gray-700 dark:text-gray-300">{getDisplaySignalName(signal.signal_type)}</td>
                         <td className="border-b border-gray-100 dark:border-gray-700 px-2 py-1 text-gray-700 dark:text-gray-300">
                           {signal.signal_value !== undefined ? signal.signal_value.toFixed(2) : 'N/A'}
                         </td>
@@ -168,7 +170,7 @@ export default function RightPanel({
                     rows.push(
                       <tr key={`marketB-${signal.signal_type}`} className="hover:bg-gray-50 dark:hover:bg-gray-800">
                         <td className="border-b border-gray-100 dark:border-gray-700 px-2 py-1 font-medium text-gray-900 dark:text-white">Market B</td>
-                        <td className="border-b border-gray-100 dark:border-gray-700 px-2 py-1 capitalize text-gray-700 dark:text-gray-300">{signal.signal_type}</td>
+                        <td className="border-b border-gray-100 dark:border-gray-700 px-2 py-1 capitalize text-gray-700 dark:text-gray-300">{getDisplaySignalName(signal.signal_type)}</td>
                         <td className="border-b border-gray-100 dark:border-gray-700 px-2 py-1 text-gray-700 dark:text-gray-300">
                           {signal.signal_value !== undefined ? signal.signal_value.toFixed(2) : 'N/A'}
                         </td>
@@ -185,39 +187,7 @@ export default function RightPanel({
           <p className="text-sm text-gray-500 italic bg-white dark:bg-gray-900 p-4 rounded-lg border border-gray-200 dark:border-gray-700">No signals purchased this round.</p>
         )}
       </div>
-{/* -----------------------------------------------------
-      <div className="mb-6">
-        <div className="flex justify-between items-center mb-3">
-          <h3 className="text-lg font-semibold text-gray-800 dark:text-white">Actions Taken</h3>
-          {hasMoreHistory && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setShowFullHistory(!showFullHistory)}
-              className="text-xs px-3 py-1 h-auto border-gray-300 dark:border-gray-600"
-            >
-              {showFullHistory ? 'Show Recent' : 'Show All History'}
-            </Button>
-          )}
-        </div>
-        <div className="bg-white dark:bg-gray-900 p-4 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700">
-          <ul className="list-disc list-inside text-sm text-gray-700 dark:text-gray-300 space-y-1">
-            {visibleActions.length > 0 ? (
-              visibleActions.map((action, idx) => (
-                <li key={idx} className="py-1">{action}</li>
-              ))
-            ) : (
-              <li>No actions taken this round.</li>
-            )}
-          </ul>
-          {!showFullHistory && hasMoreHistory && (
-            <p className="text-xs text-gray-500 mt-3 italic border-t border-gray-100 dark:border-gray-700 pt-2">
-              Showing recent actions only. Click &quot;Show All History&quot; to see all rounds.
-            </p>
-          )}
-        </div>
-      </div>
------------------------------------------------ */}
+
       <div className="flex justify-center mb-6">
         <img
           src= "/images/SandboxPicture1.png"
