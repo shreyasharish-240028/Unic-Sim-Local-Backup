@@ -73,10 +73,6 @@ export default function LeftPanel({
     }
   });
 
-  const nextCost = selectionOrder.length < subscriptionTokens
-    ? 1
-    : 0.1 * (selectionOrder.length - subscriptionTokens + 1) ** 2 + 0.9 * (selectionOrder.length - subscriptionTokens + 1);
-
   return (
     <div className={`p-4 md:p-6 space-y-6 w-full max-w-xl mx-auto ${disabled ? 'opacity-50 pointer-events-none' : ''}`}>
       <div className="mb-2 flex flex-col items-center w-full">
