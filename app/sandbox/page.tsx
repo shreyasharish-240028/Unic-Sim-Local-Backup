@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import LeftPanel from "../components/left-panel";
 import CenterPanel from "../components/center-panel";
 import RightPanel from "../components/right-panel";
+import DiagramWithCaption from "@/components/AdvisorySignalDiagram";
 
 const serverUrl = process.env.NEXT_PUBLIC_SERVER_URL || "http://157.173.204.144:5001/api";
 
@@ -491,8 +492,11 @@ export default function SandboxPage() {
         <div className="bg-yellow-300 text-black text-center p-2 text-lg font-bold dark:bg-yellow-700">
           Practice Only – This Will Not Affect Your Score.
         </div>
-        <main className="flex flex-col pt-8">
-          <div className="w-full max-w-xl mx-auto">
+
+        {/* FLEX ADJUSTMENTS FOR DIAGRAM */}
+
+        <main className="flex flex-col lg:flex-row flex-1 p-4 lg:p-8 space-y-6 lg:space-y-0lg:space-x-6">
+          <div className="w-full lg:w-1/2">
             <LeftPanel
               userId={status.user_id}
               onSignalToggle={handleSignalToggle}
@@ -510,6 +514,15 @@ export default function SandboxPage() {
               round={status.round}
               endpoint="sandbox"
             />
+          </div>
+          {/* SIGNAL DIAGRAM AND CAPTION */}
+          <div className="w-full lg:w-1/2 flex items-center justify-center">
+          <DiagramWithCaption
+            src= "/images/SandboxPicture1.png"
+            alt= "Color Code for Signal ranges"
+            containerClassName= "p-4"
+            wrapperClassName= "max-w-md mx-auto"
+          />
           </div>
         </main>
       </div>
