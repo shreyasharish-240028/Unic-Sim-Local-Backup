@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import React from "react";
+import Image from "next/image";
 
 interface Signal {
   signal_type: string;
@@ -31,16 +32,17 @@ interface RightPanelProps {
   totalRounds: number;
   signals: Signal[];
   launch?: Launch | null;
-  onNextRound: () => void;
+  onNextRound: () => Promise<void>;
   canProceed: boolean;
   hasLaunched: boolean;
-  actionsTaken: string[];
   summaryRoute?: string;
   disabled?: boolean;
-  totalProfit: number;
+  totalRevenue: number;
+  launchOrSkipClicked?: boolean;
+  bothMarketsLaunched?: boolean;
 }
 
-// Helper to map backend signal_type keys to user-friendly names
+
 function getDisplaySignalName(signalTypeKey: string) {
   if (signalTypeKey.startsWith('price')) return 'Price';
   if (signalTypeKey.startsWith('quality')) return 'Quality';
@@ -57,18 +59,20 @@ export default function RightPanel({
   signals,
   onNextRound,
   canProceed,
-  actionsTaken,
   summaryRoute = "/sandbox-summary",
   disabled = false,
-  totalProfit,
+  totalRevenue,
+  launchOrSkipClicked = false,
+  bothMarketsLaunched = false,
 }: RightPanelProps) {
   const [isLoading, setIsLoading] = useState(false);
+  const [isNextRoundLoading, setIsNextRoundLoading] = useState(false);
   const router = useRouter();
   
   const isFinalRound = currentRound === totalRounds;
   const isEvenUserId = userId % 2 === 0;
 
-  const handleFinishSimulation = async () => {
+  const handleFinishSimulation = React.useCallback(async () => {
     setIsLoading(true);
     try {
       
@@ -78,23 +82,16 @@ export default function RightPanel({
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [summaryRoute, router]);
 
-  // Parse actions to determine which round they belong to
-  const parseActionRound = (action: string): number => {
-    const match = action.match(/Round (\d+):/);
-    return match ? parseInt(match[1]) : 0;
-  };
+  // Auto-redirect to finish simulation when tokens reach 0
+  React.useEffect(() => {
+    if (tokensRemaining <= 0 && !isFinalRound) {
+      handleFinishSimulation();
+    }
+  }, [tokensRemaining, isFinalRound, handleFinishSimulation]);
 
-  // Filter actions to show only current and previous round by default
-  const getVisibleActions = () => {
-    return actionsTaken.filter(action => {
-      const actionRound = parseActionRound(action);
-      return actionRound === currentRound || actionRound === currentRound - 1;
-    });
-  };
 
-  const visibleActions = getVisibleActions();
 
   return (
     <div className="relative p-6 w-full h-full bg-gray-50 dark:bg-gray-800">
@@ -106,12 +103,12 @@ export default function RightPanel({
       <h2 className="text-2xl font-bold mb-6 text-gray-800 dark:text-white">Round {currentRound} Summary</h2>
 
       <div className="mb-6 space-y-2 text-sm text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-900 p-4 rounded-lg shadow-sm">
-        <p><strong>Tokens Remaining:</strong> {tokensRemaining}</p>
+        <p><strong>Tokens Remaining:</strong> {tokensRemaining.toFixed(2)}</p>
         {isEvenUserId && (
-          <p><strong>Subscription Tokens:</strong> {subscriptionTokens}</p>
+          <p><strong>Subscription Tokens:</strong> {subscriptionTokens.toFixed(2)}</p>
         )}
         <p><strong>Rounds:</strong> {currentRound} / {totalRounds}</p>
-        <p><strong>Revenue:</strong> {totalProfit.toFixed(2)}</p>
+        <p><strong>Revenue:</strong> {totalRevenue.toFixed(2)}</p>
       </div>
 
       <div className="mb-6">
@@ -188,15 +185,16 @@ export default function RightPanel({
         )}
       </div>
 
-      <div className="flex justify-center mb-6">
-        <img
+      <div className="flex justify-center mb-6 relative w-full h-96">
+        <Image
           src= "/images/SandboxPicture1.png"
           alt= "Color Code for Signal Ranges"
-          className= "max-w-full h-auto rounded-md shadow-md"
+          fill
+          className= "object-contain rounded-md shadow-md"
         />
       </div>
       <div>
-        {isFinalRound ? (
+        {isFinalRound || bothMarketsLaunched ? (
           <Button
             className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-semibold shadow-lg transition-colors duration-200 disabled:opacity-50"
             disabled={isLoading || disabled}
@@ -207,10 +205,19 @@ export default function RightPanel({
         ) : (
           <Button
             className="bg-black hover:bg-gray-700 text-white px-6 py-3 font-semibold shadow-lg transition-colors duration-200 disabled:opacity-50"
-            disabled={!canProceed || disabled}
-            onClick={onNextRound}
+            disabled={!canProceed || disabled || !launchOrSkipClicked || isNextRoundLoading || tokensRemaining <= 0}
+            onClick={async () => {
+              setIsNextRoundLoading(true);
+              try {
+                await onNextRound();
+              } catch (error) {
+                console.error('Error advancing to next round:', error);
+              } finally {
+                setIsNextRoundLoading(false);
+              }
+            }}
           >
-            Next Round
+            {isNextRoundLoading ? "Advancing..." : tokensRemaining <= 0 ? "Insufficient Tokens" : "Next Round"}
           </Button>
         )}
       </div>
