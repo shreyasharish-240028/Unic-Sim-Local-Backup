@@ -13,6 +13,7 @@ import {
   DialogFooter,
   DialogTitle,
 } from "@/components/ui/dialog";
+import MarketShareFormula from "@/components/MarketShareFormula";
 
 const markets = ["Market A", "Market B", "Market A and B"];
 
@@ -350,6 +351,10 @@ export default function CenterPanel({
                   <div className="mb-2 text-center text-base font-semibold text-blue-700 dark:text-blue-300">
                     Launch cost: {isDualMarket ? '8' : '4'} tokens
                   </div>
+                  <p className= "text-center">
+                    Reminder: Each product you launch will compete for market share. The farther your product is from the market’s ideal point, the fewer customers you’ll attract. Your total profit depends on your market share, minus launch and advisory costs. The more closely your chosen price and quality match what the market wants, the more customers you get. This is implemented using the following formula:
+                  </p>
+                  <MarketShareFormula />
                   <p className="mb-4">
                     Are you sure you want to launch your product with the following configuration? This action cannot be undone this round.
                   </p>

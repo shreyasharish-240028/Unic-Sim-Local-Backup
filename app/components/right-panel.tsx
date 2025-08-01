@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import React from "react";
+import DiagramWithCaption from "@/components/AdvisorySignalDiagram"; 
 
 interface Signal {
   signal_type: string;
@@ -218,13 +219,20 @@ export default function RightPanel({
         </div>
       </div>
 ----------------------------------------------- */}
-      <div className="flex justify-center mb-6">
+      {/* <div className="flex justify-center mb-6">
         <img
           src= "/images/SandboxPicture1.png"
           alt= "Color Code for Signal Ranges"
           className= "max-w-full h-auto rounded-md shadow-md"
         />
-      </div>
+      </div> */}
+
+      <DiagramWithCaption
+        src="/images/SandboxPicture1.png"
+        alt="Color Code for Signal Ranges"
+        containerClassName="mb-6"
+      />
+      
       <div>
         {isFinalRound ? (
           <Button
