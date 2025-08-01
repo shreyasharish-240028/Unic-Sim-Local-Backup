@@ -649,8 +649,8 @@ def simulation_summary():
     total_tokens_available = INITIAL_TOKENS + equity_tokens_earned
     remaining_tokens = total_tokens_available - total_tokens_spent - equity_tokens_deducted
 
-    # Calculate final tokens: Initial Tokens + Revenue - Tokens Spent - Equity Deductions
-    final_tokens = INITIAL_TOKENS + total_revenue - total_tokens_spent - equity_tokens_deducted
+    # Calculate final tokens: Total tokens + Revenue - Tokens Spent - Equity Deductions
+    final_tokens = total_tokens_available + total_revenue - total_tokens_spent - equity_tokens_deducted
 
     # Store summary data in database
     existing_summary = SandboxSummary.query.filter_by(user_id=user_id).first()
