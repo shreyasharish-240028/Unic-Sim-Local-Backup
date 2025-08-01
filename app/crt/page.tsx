@@ -5,10 +5,11 @@ import axios from "axios";
 import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
 import MusicInterlude from "../components/music-interlude";
+import RequireAuth from "../components/require-auth";
 
 const serverUrl = process.env.NEXT_PUBLIC_SERVER_URL || "http://157.173.204.144:5001/api";
 
-export default function CRT() {
+function CRTContent() {
   const [questions, setQuestions] = useState<string[]>([]);
   const [options, setOptions] = useState<string[][]>([]);
   const [currentQuestion, setCurrentQuestion] = useState(0);
@@ -159,5 +160,13 @@ export default function CRT() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function CRT() {
+  return (
+    <RequireAuth>
+      <CRTContent />
+    </RequireAuth>
   );
 }
