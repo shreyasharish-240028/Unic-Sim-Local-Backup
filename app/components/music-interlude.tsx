@@ -8,7 +8,7 @@ type MusicInterludeProps = {
 };
 
 export default function MusicInterlude({ onContinue, audioSrc }: MusicInterludeProps) {
-  const [secondsLeft, setSecondsLeft] = useState(15);
+  const [secondsLeft, setSecondsLeft] = useState(10);
   const [isDone, setIsDone] = useState(false);
   const audioRef = useRef<HTMLAudioElement>(null);
 

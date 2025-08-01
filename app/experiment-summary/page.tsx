@@ -6,28 +6,94 @@ import { useRouter } from "next/navigation";
 
 const serverUrl = process.env.NEXT_PUBLIC_SERVER_URL || "http://157.173.204.144:5001/api";
 
+// Helper to map backend signal_type keys
+function getDisplaySignalName(signalTypeKey: string) {
+  if (signalTypeKey.startsWith('price')) return 'Price';
+  if (signalTypeKey.startsWith('quality')) return 'Quality';
+  if (signalTypeKey.startsWith('demand')) return 'Demand';
+  return signalTypeKey;
+}
+
 interface SummaryData {
   user_id: number;
   total_signals: number;
-  signals_by_type: Record<string, number>;
+  signals_by_type: Record<string, Record<string, number>>;
   total_launches: number;
   total_revenue: number;
   total_cost: number;
-  total_profit: number;
-  final_revenue_after_equity: number;
+  final_revenue: number;
   tokens_spent: number;
   tokens_earned_from_equity: number;
+  tokens_deducted_from_equity: number;
   remaining_tokens: number;
-  equity_percentage: number;
-  equity_deduction: number;
   subscription_tokens: number;
+  final_tokens: number;
 }
 
 export default function ExperimentSummaryPage() {
   const [summary, setSummary] = useState<SummaryData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [isRestarting, setIsRestarting] = useState(false); // FOR TESTING ONLY
   const router = useRouter();
+
+  // FOR TESTING ONLY
+  const handleRestart = async () => {
+    setIsRestarting(true);
+    try {
+      console.log('Attempting to call delete-user-data API...');
+      console.log('Server URL:', serverUrl);
+      
+      // Call the delete_user_data API
+      const response = await axios.delete(`${serverUrl}/experiment/delete-user-data`, {
+        withCredentials: true,
+      });
+      
+      console.log('API call successful:', response.data);
+
+      // Reset localStorage variables
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('experiment-current-round', '1');
+        localStorage.setItem('experiment-current-stage', 'signal-selection');
+        console.log('LocalStorage reset complete');
+      }
+
+      // Redirect to experiment page
+      router.push('/experiment');
+    } catch (error: unknown) {
+      console.error('Error restarting experiment:', error);
+      
+      if (axios.isAxiosError(error)) {
+        console.error('Axios error details:', {
+          message: error.message,
+          status: error.response?.status,
+          statusText: error.response?.statusText,
+          data: error.response?.data,
+          config: {
+            url: error.config?.url,
+            method: error.config?.method,
+            headers: error.config?.headers
+          }
+        });
+        
+        if (error.response) {
+          // Server responded with error status
+          alert(`Server error: ${error.response.status} - ${error.response.data?.error || error.message}`);
+        } else if (error.request) {
+          // Request was made but no response received
+          alert('Network error: No response from server. Please check your connection.');
+        } else {
+          // Something else happened
+          alert(`Request error: ${error.message}`);
+        }
+      } else {
+        alert('Failed to restart experiment. Please try again.');
+      }
+    } finally {
+      setIsRestarting(false);
+    }
+  };
+  // END FOR TESTING ONLY
 
   useEffect(() => {
     const fetchSummary = async () => {
@@ -89,7 +155,7 @@ export default function ExperimentSummaryPage() {
           {/* Performance Overview */}
           <div className="bg-gray-100 dark:bg-gray-900 rounded-lg p-6 mb-8">
             <h2 className="text-2xl font-semibold mb-4">Performance Overview</h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="bg-white dark:bg-gray-800 p-4 rounded-lg shadow-sm">
                 <div className="text-gray-600 dark:text-gray-400 text-sm">Total Revenue</div>
                 <div className="text-2xl font-bold text-green-600 dark:text-green-400">
@@ -97,21 +163,9 @@ export default function ExperimentSummaryPage() {
                 </div>
               </div>
               <div className="bg-white dark:bg-gray-800 p-4 rounded-lg shadow-sm">
-                <div className="text-gray-600 dark:text-gray-400 text-sm">Total Cost</div>
-                <div className="text-2xl font-bold text-red-600 dark:text-red-400">
-                  ${summary.total_cost.toFixed(2)}
-                </div>
-              </div>
-              <div className="bg-white dark:bg-gray-800 p-4 rounded-lg shadow-sm">
-                <div className="text-gray-600 dark:text-gray-400 text-sm">Net Profit</div>
+                <div className="text-gray-600 dark:text-gray-400 text-sm">Final Tokens</div>
                 <div className="text-2xl font-bold text-blue-600 dark:text-blue-400">
-                  ${summary.total_profit.toFixed(2)}
-                </div>
-              </div>
-              <div className="bg-white dark:bg-gray-800 p-4 rounded-lg shadow-sm">
-                <div className="text-gray-600 dark:text-gray-400 text-sm">Final Revenue</div>
-                <div className="text-2xl font-bold text-yellow-600 dark:text-yellow-400">
-                  ${summary.final_revenue_after_equity.toFixed(2)}
+                  {summary.final_tokens.toFixed(2)}
                 </div>
               </div>
             </div>
@@ -128,12 +182,34 @@ export default function ExperimentSummaryPage() {
                     <span>Total Signals:</span>
                     <span className="font-semibold">{summary.total_signals}</span>
                   </div>
-                  {Object.entries(summary.signals_by_type).map(([type, count]) => (
-                    <div key={type} className="flex justify-between text-sm">
-                      <span className="capitalize">{type}:</span>
-                      <span>{count}</span>
-                    </div>
-                  ))}
+                  {/* Group by market first */}
+                  {(() => {
+                    // Create a map of market -> signal types
+                    const marketSignals: Record<string, Record<string, number>> = {};
+                    
+                    Object.entries(summary.signals_by_type).forEach(([signalType, marketCounts]) => {
+                      Object.entries(marketCounts).forEach(([market, count]) => {
+                        if (!marketSignals[market]) {
+                          marketSignals[market] = {};
+                        }
+                        marketSignals[market][signalType] = count;
+                      });
+                    });
+                    
+                    return Object.entries(marketSignals).map(([market, signalCounts]) => (
+                      <div key={market} className="space-y-1">
+                        <div className="font-medium text-sm text-gray-700 dark:text-gray-300">
+                          Market {market}
+                        </div>
+                        {Object.entries(signalCounts).map(([signalType, count]) => (
+                          <div key={`${market}-${signalType}`} className="flex justify-between text-sm text-gray-600 dark:text-gray-400 ml-4">
+                            <span className="capitalize">{getDisplaySignalName(signalType)}:</span>
+                            <span>{count}</span>
+                          </div>
+                        ))}
+                      </div>
+                    ));
+                  })()}
                 </div>
               </div>
               <div>
@@ -157,11 +233,11 @@ export default function ExperimentSummaryPage() {
                 <div className="space-y-2">
                   <div className="flex justify-between">
                     <span>Tokens Spent:</span>
-                    <span className="font-semibold text-red-600 dark:text-red-400">{summary.tokens_spent}</span>
+                    <span className="font-semibold">{summary.tokens_spent.toFixed(2)}</span>
                   </div>
                   <div className="flex justify-between">
                     <span>Remaining Tokens:</span>
-                    <span className="font-semibold text-green-600 dark:text-green-400">{summary.remaining_tokens}</span>
+                    <span className="font-semibold">{summary.remaining_tokens.toFixed(2)}</span>
                   </div>
                 </div>
               </div>
@@ -171,12 +247,12 @@ export default function ExperimentSummaryPage() {
                   {isOddUserId ? (
                     <div className="flex justify-between">
                       <span>Earned from Equity:</span>
-                      <span className="font-semibold text-blue-600 dark:text-blue-400">{summary.tokens_earned_from_equity}</span>
+                      <span className="font-semibold dark:text-blue-400">{summary.tokens_earned_from_equity}</span>
                     </div>
                   ) : (
                     <div className="flex justify-between">
                       <span>Subscription Tokens:</span>
-                      <span className="font-semibold text-purple-600 dark:text-purple-400">{summary.subscription_tokens}</span>
+                      <span className="font-semibold text-purple-600 dark:text-purple-400">{summary.subscription_tokens.toFixed(2)}</span>
                     </div>
                   )}
                 </div>
@@ -185,36 +261,57 @@ export default function ExperimentSummaryPage() {
           </div>
 
           {/* Equity Plan (for odd user IDs) */}
-          {isOddUserId && summary.equity_percentage > 0 && (
+          {isOddUserId && summary.tokens_deducted_from_equity > 0 && (
             <div className="bg-gray-100 dark:bg-gray-900 rounded-lg p-6 mb-8">
               <h2 className="text-2xl font-semibold mb-4">Equity Plan Details</h2>
               <div className="space-y-3">
+                
                 <div className="flex justify-between">
-                  <span>Equity Percentage:</span>
-                  <span className="font-semibold">{summary.equity_percentage}%</span>
+                  <span>Tokens Earned:</span>
+                  <span className="font-semibold text-green-600 dark:text-green-400">{summary.tokens_earned_from_equity}</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Equity Deduction:</span>
                   <span className="font-semibold text-red-600 dark:text-red-400">
-                    ${summary.equity_deduction.toFixed(2)}
+                    {summary.tokens_deducted_from_equity}
                   </span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Tokens Earned:</span>
-                  <span className="font-semibold text-green-600 dark:text-green-400">{summary.tokens_earned_from_equity}</span>
                 </div>
               </div>
             </div>
           )}
 
-          {/* Navigation */}
-          <div className="text-center">
+          {/* Navigation UNCOMMENT LATER!!!!*/}
+          {/* <div className="text-center">
             <button
               onClick={() => router.push("/")}
               className="px-6 py-3 bg-black dark:bg-black dark:border-2 dark:border-white text-white dark:text-white rounded-lg hover:bg-gray-800 dark:hover:bg-gray-800 transition-colors"
             >
               Return to Home
-            </button>
+            </button> 
+            UNCOMMENT LATER!!!!*/}
+          {/* FOR TESTING ONLY */}
+          <div className="text-center space-y-4">
+            <div className="flex justify-center space-x-4">
+              <button
+                onClick={handleRestart}
+                disabled={isRestarting}
+                className="px-6 py-3 bg-red-600 dark:bg-red-600 text-white dark:text-white rounded-lg hover:bg-red-700 dark:hover:bg-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {isRestarting ? "Restarting..." : "Restart Experiment"}
+              </button>
+              <button
+                onClick={() => router.push("/")}
+                className="px-6 py-3 bg-black dark:bg-black dark:border-2 dark:border-white text-white dark:text-white rounded-lg hover:bg-gray-800 dark:hover:bg-gray-800 transition-colors"
+              >
+                Return to Home
+              </button>
+            </div>
+            {isRestarting && (
+              <p className="text-sm text-gray-600 dark:text-gray-400">
+                Clearing all data and resetting experiment...
+              </p>
+            )}
+            {/* END FOR TESTING ONLY */}
           </div>
         </div>
       </div>

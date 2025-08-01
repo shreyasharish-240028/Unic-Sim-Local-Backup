@@ -17,12 +17,13 @@ interface LeftPanelProps {
   onSkipSignals: () => void;
   disabled?: boolean;
   hint: string | null;
-  onEquityPlanSubmit?: (percentage: number) => void;
+  onEquityPlanSubmit?: (data: { tokensReceived: number; tokensDeducted: number }) => void;
   onSubscriptionBought?: () => void;
   tokensRemaining: number;
   subscriptionTokens: number;
   round?: number;
   equityPlanSubmitted?: boolean;
+  endpoint?: string; // specify the endpoint
 }
 
 export default function LeftPanel({
@@ -37,7 +38,8 @@ export default function LeftPanel({
   tokensRemaining,
   subscriptionTokens,
   round,
-  equityPlanSubmitted = false
+  equityPlanSubmitted = false,
+  endpoint = 'sandbox' // Default to sandbox
 }: LeftPanelProps) {
   const isEvenUserId = userId % 2 === 0;
   const [selectionOrder, setSelectionOrder] = useState<string[]>([]);
@@ -73,10 +75,6 @@ export default function LeftPanel({
     }
   });
 
-  const nextCost = selectionOrder.length < subscriptionTokens
-    ? 1
-    : 0.1 * (selectionOrder.length - subscriptionTokens + 1) ** 2 + 0.9 * (selectionOrder.length - subscriptionTokens + 1);
-
   return (
     <div className={`p-4 md:p-6 space-y-6 w-full max-w-xl mx-auto ${disabled ? 'opacity-50 pointer-events-none' : ''}`}>
       <div className="mb-2 flex flex-col items-center w-full">
@@ -89,12 +87,12 @@ export default function LeftPanel({
       <div className="bg-gray-100 mt-12 dark:bg-gray-800 rounded-lg p-4 space-y-2">
         <div className="flex justify-between items-center">
           <span className="font-medium">Tokens Remaining:</span>
-          <span className="text-lg font-bold text-green-600 dark:text-green-400">{tokensRemaining}</span>
+          <span className="text-lg font-bold text-green-600 dark:text-green-400">{tokensRemaining.toFixed(2)}</span>
         </div>
         {isEvenUserId && (
           <div className="flex justify-between items-center">
             <span className="font-medium">Subscription Tokens:</span>
-            <span className="text-lg font-bold text-purple-600 dark:text-purple-400">{subscriptionTokens}</span>
+            <span className="text-lg font-bold text-purple-600 dark:text-purple-400">{subscriptionTokens.toFixed(2)}</span>
           </div>
         )}
       </div>
@@ -102,10 +100,21 @@ export default function LeftPanel({
       {!equityPlanSubmitted && (
         <div className="border-b pb-4">
           {isEvenUserId ? (
-            <SubscriptionPlan onBuy={onSubscriptionBought} />
+            <SubscriptionPlan onBuy={onSubscriptionBought} endpoint={endpoint} />
           ) : (
-            <EquityPlan onSubmit={onEquityPlanSubmit} />
+            <EquityPlan onSubmit={onEquityPlanSubmit} endpoint={endpoint} />
           )}
+        </div>
+      )}
+      
+      {equityPlanSubmitted && !isEvenUserId && (
+        <div className="border-b pb-4">
+          <div className="p-4 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg">
+            <h3 className="text-lg font-semibold text-green-800 dark:text-green-200 mb-2">Equity Plan Submitted</h3>
+            <p className="text-green-700 dark:text-green-300 text-sm">
+              You have already received additional tokens.
+            </p>
+          </div>
         </div>
       )}
 

@@ -94,6 +94,7 @@ class EquityPlan(db.Model):
     user_id = db.Column(db.Integer, nullable=False)
     percentage = db.Column(db.Integer, nullable=False)
     tokens = db.Column(db.Float, nullable=False)
+    tokens_deducted = db.Column(db.Float, nullable=False, default=0.0)
     submitted_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 class SandboxSignal(db.Model):
@@ -241,7 +242,26 @@ class ExperimentEquityPlan(db.Model):
     user_id = db.Column(db.Integer, nullable=False)
     percentage = db.Column(db.Integer, nullable=False)
     tokens = db.Column(db.Float, nullable=False)
+    tokens_deducted = db.Column(db.Float, nullable=False, default=0.0)
     submitted_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+class SandboxSummary(db.Model):
+    __tablename__ = 'sandbox_summary'
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, nullable=False)
+    total_revenue = db.Column(db.Float, nullable=False)
+    final_tokens = db.Column(db.Float, nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+class ExperimentSummary(db.Model):
+    __tablename__ = 'experiment_summary'
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, nullable=False)
+    total_revenue = db.Column(db.Float, nullable=False)
+    final_tokens = db.Column(db.Float, nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
     
 

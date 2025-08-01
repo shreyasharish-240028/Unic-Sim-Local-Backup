@@ -135,8 +135,8 @@ function OCTContent() {
       localStorage.removeItem('oct_upper');
       localStorage.removeItem('oct_current_index');
       
-      // Redirect to quiz results
-      router.push('/quiz-results');
+      // Redirect to video-quiz1
+      router.push('/video-quiz1');
     } catch (err) {
       console.error('Submission failed:', err);
       alert('There was an error submitting your answers.');

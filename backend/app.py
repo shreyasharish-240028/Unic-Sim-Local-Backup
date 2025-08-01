@@ -23,7 +23,7 @@ db.init_app(app)
 CORS(app, 
      resources={r"/*": {
          "origins": ["http://localhost:3000", "http://127.0.0.1:3000", "https://unicsim.unicgate.org/"],
-         "methods": ["GET", "POST", "OPTIONS"],
+         "methods": ["GET", "POST", "DELETE", "OPTIONS"],
          "allow_headers": ["Content-Type", "Authorization", "Accept"],
          "expose_headers": ["Content-Type", "Authorization"],
          "supports_credentials": True,

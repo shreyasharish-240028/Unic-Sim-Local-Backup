@@ -32,13 +32,22 @@ interface RightPanelProps {
   totalRounds: number;
   signals: Signal[];
   launch?: Launch | null;
-  onNextRound: () => void;
+  onNextRound: () => Promise<void>;
   canProceed: boolean;
   hasLaunched: boolean;
-  actionsTaken: string[];
   summaryRoute?: string;
   disabled?: boolean;
-  totalProfit: number;
+  totalRevenue: number;
+  launchOrSkipClicked?: boolean;
+  bothMarketsLaunched?: boolean;
+}
+
+
+function getDisplaySignalName(signalTypeKey: string) {
+  if (signalTypeKey.startsWith('price')) return 'Price';
+  if (signalTypeKey.startsWith('quality')) return 'Quality';
+  if (signalTypeKey.startsWith('demand')) return 'Demand';
+  return signalTypeKey;
 }
 
 export default function RightPanel({
@@ -50,19 +59,20 @@ export default function RightPanel({
   signals,
   onNextRound,
   canProceed,
-  actionsTaken,
   summaryRoute = "/sandbox-summary",
   disabled = false,
-  totalProfit,
+  totalRevenue,
+  launchOrSkipClicked = false,
+  bothMarketsLaunched = false,
 }: RightPanelProps) {
   const [isLoading, setIsLoading] = useState(false);
-  const [showFullHistory, setShowFullHistory] = useState(false);
+  const [isNextRoundLoading, setIsNextRoundLoading] = useState(false);
   const router = useRouter();
   
   const isFinalRound = currentRound === totalRounds;
   const isEvenUserId = userId % 2 === 0;
 
-  const handleFinishSimulation = async () => {
+  const handleFinishSimulation = React.useCallback(async () => {
     setIsLoading(true);
     try {
       
@@ -72,28 +82,16 @@ export default function RightPanel({
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [summaryRoute, router]);
 
-  // Parse actions to determine which round they belong to
-  const parseActionRound = (action: string): number => {
-    const match = action.match(/Round (\d+):/);
-    return match ? parseInt(match[1]) : 0;
-  };
-
-  // Filter actions to show only current and previous round by default
-  const getVisibleActions = () => {
-    if (showFullHistory) {
-      return actionsTaken;
+  // Auto-redirect to finish simulation when tokens reach 0
+  React.useEffect(() => {
+    if (tokensRemaining <= 0 && !isFinalRound) {
+      handleFinishSimulation();
     }
-    
-    return actionsTaken.filter(action => {
-      const actionRound = parseActionRound(action);
-      return actionRound === currentRound || actionRound === currentRound - 1;
-    });
-  };
+  }, [tokensRemaining, isFinalRound, handleFinishSimulation]);
 
-  const visibleActions = getVisibleActions();
-  const hasMoreHistory = actionsTaken.length > visibleActions.length;
+
 
   return (
     <div className="relative p-6 w-full h-full bg-gray-50 dark:bg-gray-800">
@@ -105,12 +103,12 @@ export default function RightPanel({
       <h2 className="text-2xl font-bold mb-6 text-gray-800 dark:text-white">Round {currentRound} Summary</h2>
 
       <div className="mb-6 space-y-2 text-sm text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-900 p-4 rounded-lg shadow-sm">
-        <p><strong>Tokens Remaining:</strong> {tokensRemaining}</p>
+        <p><strong>Tokens Remaining:</strong> {tokensRemaining.toFixed(2)}</p>
         {isEvenUserId && (
-          <p><strong>Subscription Tokens:</strong> {subscriptionTokens}</p>
+          <p><strong>Subscription Tokens:</strong> {subscriptionTokens.toFixed(2)}</p>
         )}
         <p><strong>Rounds:</strong> {currentRound} / {totalRounds}</p>
-        <p><strong>Revenue:</strong> {totalProfit.toFixed(2)}</p>
+        <p><strong>Revenue:</strong> {totalRevenue.toFixed(2)}</p>
       </div>
 
       <div className="mb-6">
@@ -156,7 +154,7 @@ export default function RightPanel({
                     rows.push(
                       <tr key={`marketA-${signal.signal_type}`} className="hover:bg-gray-50 dark:hover:bg-gray-800">
                         <td className="border-b border-gray-100 dark:border-gray-700 px-2 py-1 font-medium text-gray-900 dark:text-white">Market A</td>
-                        <td className="border-b border-gray-100 dark:border-gray-700 px-2 py-1 capitalize text-gray-700 dark:text-gray-300">{signal.signal_type}</td>
+                        <td className="border-b border-gray-100 dark:border-gray-700 px-2 py-1 capitalize text-gray-700 dark:text-gray-300">{getDisplaySignalName(signal.signal_type)}</td>
                         <td className="border-b border-gray-100 dark:border-gray-700 px-2 py-1 text-gray-700 dark:text-gray-300">
                           {signal.signal_value !== undefined ? signal.signal_value.toFixed(2) : 'N/A'}
                         </td>
@@ -169,7 +167,7 @@ export default function RightPanel({
                     rows.push(
                       <tr key={`marketB-${signal.signal_type}`} className="hover:bg-gray-50 dark:hover:bg-gray-800">
                         <td className="border-b border-gray-100 dark:border-gray-700 px-2 py-1 font-medium text-gray-900 dark:text-white">Market B</td>
-                        <td className="border-b border-gray-100 dark:border-gray-700 px-2 py-1 capitalize text-gray-700 dark:text-gray-300">{signal.signal_type}</td>
+                        <td className="border-b border-gray-100 dark:border-gray-700 px-2 py-1 capitalize text-gray-700 dark:text-gray-300">{getDisplaySignalName(signal.signal_type)}</td>
                         <td className="border-b border-gray-100 dark:border-gray-700 px-2 py-1 text-gray-700 dark:text-gray-300">
                           {signal.signal_value !== undefined ? signal.signal_value.toFixed(2) : 'N/A'}
                         </td>
@@ -223,7 +221,8 @@ export default function RightPanel({
         <img
           src= "/images/SandboxPicture1.png"
           alt= "Color Code for Signal Ranges"
-          className= "max-w-full h-auto rounded-md shadow-md"
+          fill
+          className= "object-contain rounded-md shadow-md"
         />
       </div> */}
 
@@ -234,7 +233,7 @@ export default function RightPanel({
       />
       
       <div>
-        {isFinalRound ? (
+        {isFinalRound || bothMarketsLaunched ? (
           <Button
             className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-semibold shadow-lg transition-colors duration-200 disabled:opacity-50"
             disabled={isLoading || disabled}
@@ -245,10 +244,19 @@ export default function RightPanel({
         ) : (
           <Button
             className="bg-black hover:bg-gray-700 text-white px-6 py-3 font-semibold shadow-lg transition-colors duration-200 disabled:opacity-50"
-            disabled={!canProceed || disabled}
-            onClick={onNextRound}
+            disabled={!canProceed || disabled || !launchOrSkipClicked || isNextRoundLoading || tokensRemaining <= 0}
+            onClick={async () => {
+              setIsNextRoundLoading(true);
+              try {
+                await onNextRound();
+              } catch (error) {
+                console.error('Error advancing to next round:', error);
+              } finally {
+                setIsNextRoundLoading(false);
+              }
+            }}
           >
-            Next Round
+            {isNextRoundLoading ? "Advancing..." : tokensRemaining <= 0 ? "Insufficient Tokens" : "Next Round"}
           </Button>
         )}
       </div>

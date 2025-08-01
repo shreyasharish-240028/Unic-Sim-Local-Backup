@@ -28,33 +28,11 @@ interface CenterPanelProps {
   hasLaunched: boolean;
   feedbackMessage?: string;
   tokensRemaining: number;
-
-  currentRound: number;
-  totalRounds: number;
   actionsTaken: string[];
-
   disabled?: boolean;
   disabledMarkets?: string[];
-  totalProfit: number;
-}
-
-// Helper to determine the reason for disabling each market
-function getMarketDisableReason(market: string, disabledMarkets: string[]): 'launch' | 'unavailable' | undefined {
-  // If dual market is disabled, it is unavailable if either single market is launched
-  if (market === 'Market A and B' && disabledMarkets.includes('Market A and B')) {
-    if (disabledMarkets.includes('Market A') || disabledMarkets.includes('Market B')) {
-      return 'unavailable';
-    }
-    return 'launch';
-  }
-  // If single market is disabled and dual is also disabled, single is unavailable
-  if ((market === 'Market A' || market === 'Market B') && disabledMarkets.includes(market)) {
-    if (disabledMarkets.includes('Market A and B')) {
-      return 'unavailable';
-    }
-    return 'launch';
-  }
-  return undefined;
+  totalRevenue: number;
+  setLaunchOrSkipClicked?: (val: boolean) => void;
 }
 
 export default function CenterPanel({
@@ -68,14 +46,11 @@ export default function CenterPanel({
   hasLaunched,
   feedbackMessage,
   tokensRemaining,
-
-  currentRound,
-  totalRounds,
-  actionsTaken,
-  
+  actionsTaken = [],
   disabled = false,
   disabledMarkets = [],
-  totalProfit,
+  totalRevenue,
+  setLaunchOrSkipClicked,
 }: CenterPanelProps) {
   const [showConfirm, setShowConfirm] = useState(false);
   const [priceA, setPriceA] = useState<number | "">("");
@@ -83,28 +58,7 @@ export default function CenterPanel({
   const [priceB, setPriceB] = useState<number | "">("");
   const [qualityB, setQualityB] = useState<number | "">("");
   const [showFullHistory, setShowFullHistory] = useState(false);
-  const isFinalRound = currentRound === totalRounds;
-
-  // Parse actions to determine which round they belong to//
-  const parseActionRound = (action: string): number => {
-    const match = action.match(/Round (\d+):/);
-    return match ? parseInt(match[1]) : 0;
-  };
-
-  // Filter actions to show only current and previous round by default//
-  const getVisibleActions = () => {
-    if (showFullHistory) {
-      return actionsTaken;
-    }
-    return actionsTaken.filter(action => {
-      const actionRound = parseActionRound(action);
-      return actionRound === currentRound || actionRound === currentRound - 1;
-    });
-  };
-
-  const visibleActions = getVisibleActions();
-  const hasMoreHistory = actionsTaken.length > visibleActions.length;
-
+  const [skipLaunchClicked, setSkipLaunchClicked] = useState(false);
   const isDualMarket = selectedMarket === "Market A and B";
   
   // Use dual market values when dual market is selected, otherwise use single values
@@ -118,10 +72,17 @@ export default function CenterPanel({
   
   const hasEnoughTokens = tokensRemaining >= 2;
 
-  const canLaunch = validPrice && validQuality && validPriceB && validQualityB && !hasLaunched && hasEnoughTokens && !disabled;
+  const canLaunch = validPrice && validQuality && validPriceB && validQualityB && !hasLaunched && hasEnoughTokens && !disabled && !skipLaunchClicked;
 
   const handleLaunchClick = () => {
     setShowConfirm(true);
+  };
+
+  const handleSkipLaunch = () => {
+    setSkipLaunchClicked(true);
+    if (setLaunchOrSkipClicked) {
+      setLaunchOrSkipClicked(true);
+    }
   };
 
   const handleConfirmLaunch = async () => {
@@ -132,6 +93,9 @@ export default function CenterPanel({
       await onLaunch(selectedMarket, Number(currentPrice), Number(currentQuality));
     }
     setShowConfirm(false);
+    if (setLaunchOrSkipClicked) {
+      setLaunchOrSkipClicked(true);
+    }
   };
 
   const getLaunchDescription = () => {
@@ -146,7 +110,7 @@ export default function CenterPanel({
   const availableMarkets = markets.filter(market => !disabledMarkets.includes(market));
 
   return (
-    <div className="relative p-6 bg-white space-y-6 w-full max-w-lg rounded-lg dark:bg-gray-900">
+    <div className="relative p-6 bg-white space-y-6 w-full max-w-2xl rounded-lg dark:bg-gray-900">
       {disabled && (
         <div className="absolute inset-0 bg-gray-200 bg-opacity-60 z-10 flex items-center justify-center rounded-lg">
           <span className="text-lg font-semibold text-gray-500">Complete signal selection to continue</span>
@@ -157,7 +121,7 @@ export default function CenterPanel({
         <>
           <h2 className="text-2xl font-bold text-center text-gray-800 dark:text-white">Launched in all markets</h2>
           <div className="text-center text-green-700 dark:text-green-400 text-lg font-semibold mt-4">
-            Revenue: {totalProfit.toFixed(2)}
+            Revenue: {totalRevenue.toFixed(2)}
           </div>
         </>
       ) : (
@@ -301,38 +265,6 @@ export default function CenterPanel({
                 </div>
               )}
 
-      <div className="mb-6">
-        <div className="flex justify-between items-center mb-3">
-          <h3 className="text-lg font-semibold text-gray-800 dark:text-white">Actions Taken</h3>
-          {hasMoreHistory && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setShowFullHistory(!showFullHistory)}
-              className="text-xs px-3 py-1 h-auto border-gray-300 dark:border-gray-600"
-            >
-              {showFullHistory ? 'Show Recent' : 'Show All History'}
-            </Button>
-          )}
-        </div>
-        <div className="bg-white dark:bg-gray-900 p-4 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700">
-          <ul className="list-disc list-inside text-sm text-gray-700 dark:text-gray-300 space-y-1">
-            {visibleActions.length > 0 ? (
-              visibleActions.map((action, idx) => (
-                <li key={idx} className="py-1">{action}</li>
-              ))
-            ) : (
-              <li>No actions taken this round.</li>
-            )}
-          </ul>
-          {!showFullHistory && hasMoreHistory && (
-            <p className="text-xs text-gray-500 mt-3 italic border-t border-gray-100 dark:border-gray-700 pt-2">
-              Showing recent actions only. Click &quot;Show All History&quot; to see all rounds.
-            </p>
-          )}
-        </div>
-      </div>
-
               {/* Launch Button with Confirmation */}
               <Dialog open={showConfirm} onOpenChange={setShowConfirm}>
                 <DialogTrigger asChild>
@@ -371,22 +303,60 @@ export default function CenterPanel({
                   </DialogFooter>
                 </DialogContent>
               </Dialog>
-
-              {!hasEnoughTokens && !hasLaunched && (
-                <div className="mt-2 text-center text-sm text-red-600 dark:text-red-500">
-                  You need at least 2 tokens to launch a product. You have {tokensRemaining} tokens remaining.
-                </div>
-              )}
             </>
           ) : null}
-
           
-          {feedbackMessage && (
-            <div className="mt-4 text-center text-sm text-green-600 dark:text-green-500">
-              {feedbackMessage}
+          {/* Skip Launch Button */}
+          <Button
+            className="w-full mt-2 bg-gray-700 text-white hover:bg-gray-600 dark:bg-gray-600 dark:hover:bg-gray-700"
+            disabled={disabled}
+            onClick={handleSkipLaunch}
+          >
+            Skip Launch
+          </Button>
+
+          {/* Error message */}
+          {!hasEnoughTokens && !hasLaunched && (
+            <div className="mt-2 text-center text-sm text-red-600 dark:text-red-500">
+              You need at least 2 tokens to launch a product. You have {tokensRemaining.toFixed(2)} tokens remaining.
             </div>
           )}
         </>
+      )}
+
+      {/* Actions Taken Component */}
+      {actionsTaken.length > 0 && (
+        <div className="mb-6 w-full max-w-none">
+          <div className="flex justify-between items-center mb-3">
+            <h3 className="text-lg font-semibold text-gray-800 dark:text-white">Actions Taken</h3>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShowFullHistory(!showFullHistory)}
+              className="text-xs px-3 py-1 h-auto border-gray-300 dark:border-gray-600"
+            >
+              {showFullHistory ? 'Show Recent' : 'Show All History'}
+            </Button>
+          </div>
+          <div className="bg-white dark:bg-gray-900 p-4 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 w-full max-w-none">
+            <ul className="list-disc list-inside text-sm text-gray-700 dark:text-gray-300 space-y-1">
+              {actionsTaken.map((action, idx) => (
+                <li key={idx} className="py-1">{action}</li>
+              ))}
+            </ul>
+            {!showFullHistory && actionsTaken.length > 0 && (
+              <p className="text-xs text-gray-500 mt-3 italic border-t border-gray-100 dark:border-gray-700 pt-2">
+                Showing recent actions only. Click &quot;Show All History&quot; to see all rounds.
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {feedbackMessage && (
+        <div className="mt-4 text-center text-sm text-green-600 dark:text-green-500">
+          {feedbackMessage}
+        </div>
       )}
     </div>
   );
