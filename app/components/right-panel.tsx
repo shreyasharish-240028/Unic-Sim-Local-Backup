@@ -111,7 +111,36 @@ export default function RightPanel({
         <p><strong>Revenue:</strong> {totalRevenue.toFixed(2)}</p>
       </div>
 
-      <div className="mb-6">
+       <div>
+        {isFinalRound || bothMarketsLaunched ? (
+          <Button
+            className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-semibold shadow-lg transition-colors duration-200 disabled:opacity-50"
+            disabled={isLoading || disabled}
+            onClick={handleFinishSimulation}
+          >
+            {isLoading ? "Loading..." : "Finish Simulation"}
+          </Button>
+        ) : (
+          <Button
+            className="bg-black hover:bg-gray-700 text-white px-6 py-3 font-semibold shadow-lg transition-colors duration-200 disabled:opacity-50"
+            disabled={!canProceed || disabled || !launchOrSkipClicked || isNextRoundLoading || tokensRemaining <= 0}
+            onClick={async () => {
+              setIsNextRoundLoading(true);
+              try {
+                await onNextRound();
+              } catch (error) {
+                console.error('Error advancing to next round:', error);
+              } finally {
+                setIsNextRoundLoading(false);
+              }
+            }}
+          >
+            {isNextRoundLoading ? "Advancing..." : tokensRemaining <= 0 ? "Insufficient Tokens" : "Next Round"}
+          </Button>
+        )}
+      </div>
+
+      <div className="mb-6 mt-6">
         <h3 className="text-lg font-semibold mb-3 text-gray-800 dark:text-white">Signals Purchased</h3>
         {signals.length > 0 ? (
           <div className="overflow-x-auto bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700">
@@ -184,47 +213,6 @@ export default function RightPanel({
           <p className="text-sm text-gray-500 italic bg-white dark:bg-gray-900 p-4 rounded-lg border border-gray-200 dark:border-gray-700">No signals purchased this round.</p>
         )}
       </div>
-{/* -----------------------------------------------------
-      <div className="mb-6">
-        <div className="flex justify-between items-center mb-3">
-          <h3 className="text-lg font-semibold text-gray-800 dark:text-white">Actions Taken</h3>
-          {hasMoreHistory && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setShowFullHistory(!showFullHistory)}
-              className="text-xs px-3 py-1 h-auto border-gray-300 dark:border-gray-600"
-            >
-              {showFullHistory ? 'Show Recent' : 'Show All History'}
-            </Button>
-          )}
-        </div>
-        <div className="bg-white dark:bg-gray-900 p-4 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700">
-          <ul className="list-disc list-inside text-sm text-gray-700 dark:text-gray-300 space-y-1">
-            {visibleActions.length > 0 ? (
-              visibleActions.map((action, idx) => (
-                <li key={idx} className="py-1">{action}</li>
-              ))
-            ) : (
-              <li>No actions taken this round.</li>
-            )}
-          </ul>
-          {!showFullHistory && hasMoreHistory && (
-            <p className="text-xs text-gray-500 mt-3 italic border-t border-gray-100 dark:border-gray-700 pt-2">
-              Showing recent actions only. Click &quot;Show All History&quot; to see all rounds.
-            </p>
-          )}
-        </div>
-      </div>
------------------------------------------------ */}
-      {/* <div className="flex justify-center mb-6">
-        <img
-          src= "/images/SandboxPicture1.png"
-          alt= "Color Code for Signal Ranges"
-          fill
-          className= "object-contain rounded-md shadow-md"
-        />
-      </div> */}
 
       <DiagramWithCaption
         src="/images/SandboxPicture1.png"
@@ -232,34 +220,7 @@ export default function RightPanel({
         containerClassName="mb-6"
       />
       
-      <div>
-        {isFinalRound || bothMarketsLaunched ? (
-          <Button
-            className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-semibold shadow-lg transition-colors duration-200 disabled:opacity-50"
-            disabled={isLoading || disabled}
-            onClick={handleFinishSimulation}
-          >
-            {isLoading ? "Loading..." : "Finish Simulation"}
-          </Button>
-        ) : (
-          <Button
-            className="bg-black hover:bg-gray-700 text-white px-6 py-3 font-semibold shadow-lg transition-colors duration-200 disabled:opacity-50"
-            disabled={!canProceed || disabled || !launchOrSkipClicked || isNextRoundLoading || tokensRemaining <= 0}
-            onClick={async () => {
-              setIsNextRoundLoading(true);
-              try {
-                await onNextRound();
-              } catch (error) {
-                console.error('Error advancing to next round:', error);
-              } finally {
-                setIsNextRoundLoading(false);
-              }
-            }}
-          >
-            {isNextRoundLoading ? "Advancing..." : tokensRemaining <= 0 ? "Insufficient Tokens" : "Next Round"}
-          </Button>
-        )}
-      </div>
+     
     </div>
   );
 }
