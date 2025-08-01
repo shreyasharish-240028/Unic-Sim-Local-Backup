@@ -27,14 +27,11 @@ interface CenterPanelProps {
   hasLaunched: boolean;
   feedbackMessage?: string;
   tokensRemaining: number;
-
-  currentRound: number;
-  totalRounds: number;
   actionsTaken: string[];
-
   disabled?: boolean;
   disabledMarkets?: string[];
-  totalProfit: number;
+  totalRevenue: number;
+  setLaunchOrSkipClicked?: (val: boolean) => void;
 }
 
 export default function CenterPanel({
@@ -48,12 +45,11 @@ export default function CenterPanel({
   hasLaunched,
   feedbackMessage,
   tokensRemaining,
-  currentRound,
-  totalRounds,
   actionsTaken = [],
   disabled = false,
   disabledMarkets = [],
-  totalProfit,
+  totalRevenue,
+  setLaunchOrSkipClicked,
 }: CenterPanelProps) {
   const [showConfirm, setShowConfirm] = useState(false);
   const [priceA, setPriceA] = useState<number | "">("");
@@ -61,6 +57,7 @@ export default function CenterPanel({
   const [priceB, setPriceB] = useState<number | "">("");
   const [qualityB, setQualityB] = useState<number | "">("");
   const [showFullHistory, setShowFullHistory] = useState(false);
+  const [skipLaunchClicked, setSkipLaunchClicked] = useState(false);
   const isDualMarket = selectedMarket === "Market A and B";
   
   // Use dual market values when dual market is selected, otherwise use single values
@@ -74,10 +71,17 @@ export default function CenterPanel({
   
   const hasEnoughTokens = tokensRemaining >= 2;
 
-  const canLaunch = validPrice && validQuality && validPriceB && validQualityB && !hasLaunched && hasEnoughTokens && !disabled;
+  const canLaunch = validPrice && validQuality && validPriceB && validQualityB && !hasLaunched && hasEnoughTokens && !disabled && !skipLaunchClicked;
 
   const handleLaunchClick = () => {
     setShowConfirm(true);
+  };
+
+  const handleSkipLaunch = () => {
+    setSkipLaunchClicked(true);
+    if (setLaunchOrSkipClicked) {
+      setLaunchOrSkipClicked(true);
+    }
   };
 
   const handleConfirmLaunch = async () => {
@@ -88,6 +92,9 @@ export default function CenterPanel({
       await onLaunch(selectedMarket, Number(currentPrice), Number(currentQuality));
     }
     setShowConfirm(false);
+    if (setLaunchOrSkipClicked) {
+      setLaunchOrSkipClicked(true);
+    }
   };
 
   const getLaunchDescription = () => {
@@ -113,7 +120,7 @@ export default function CenterPanel({
         <>
           <h2 className="text-2xl font-bold text-center text-gray-800 dark:text-white">Launched in all markets</h2>
           <div className="text-center text-green-700 dark:text-green-400 text-lg font-semibold mt-4">
-            Revenue: {totalProfit.toFixed(2)}
+            Revenue: {totalRevenue.toFixed(2)}
           </div>
         </>
       ) : (
@@ -291,23 +298,32 @@ export default function CenterPanel({
                   </DialogFooter>
                 </DialogContent>
               </Dialog>
-
-              {!hasEnoughTokens && !hasLaunched && (
-                <div className="mt-2 text-center text-sm text-red-600 dark:text-red-500">
-                  You need at least 2 tokens to launch a product. You have {tokensRemaining} tokens remaining.
-                </div>
-              )}
             </>
           ) : null}
           
+          {/* Skip Launch Button */}
+          <Button
+            className="w-full mt-2 bg-gray-700 text-white hover:bg-gray-600 dark:bg-gray-600 dark:hover:bg-gray-700"
+            disabled={disabled}
+            onClick={handleSkipLaunch}
+          >
+            Skip Launch
+          </Button>
+
+          {/* Error message */}
+          {!hasEnoughTokens && !hasLaunched && (
+            <div className="mt-2 text-center text-sm text-red-600 dark:text-red-500">
+              You need at least 2 tokens to launch a product. You have {tokensRemaining.toFixed(2)} tokens remaining.
+            </div>
+          )}
         </>
       )}
 
       {/* Actions Taken Component */}
-      <div className="mb-6 w-full max-w-none">
-        <div className="flex justify-between items-center mb-3">
-          <h3 className="text-lg font-semibold text-gray-800 dark:text-white">Actions Taken</h3>
-          {actionsTaken.length > 0 && (
+      {actionsTaken.length > 0 && (
+        <div className="mb-6 w-full max-w-none">
+          <div className="flex justify-between items-center mb-3">
+            <h3 className="text-lg font-semibold text-gray-800 dark:text-white">Actions Taken</h3>
             <Button
               variant="outline"
               size="sm"
@@ -316,21 +332,21 @@ export default function CenterPanel({
             >
               {showFullHistory ? 'Show Recent' : 'Show All History'}
             </Button>
-          )}
+          </div>
+          <div className="bg-white dark:bg-gray-900 p-4 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 w-full max-w-none">
+            <ul className="list-disc list-inside text-sm text-gray-700 dark:text-gray-300 space-y-1">
+              {actionsTaken.map((action, idx) => (
+                <li key={idx} className="py-1">{action}</li>
+              ))}
+            </ul>
+            {!showFullHistory && actionsTaken.length > 0 && (
+              <p className="text-xs text-gray-500 mt-3 italic border-t border-gray-100 dark:border-gray-700 pt-2">
+                Showing recent actions only. Click &quot;Show All History&quot; to see all rounds.
+              </p>
+            )}
+          </div>
         </div>
-        <div className="bg-white dark:bg-gray-900 p-4 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 w-full max-w-none">
-          <ul className="list-disc list-inside text-sm text-gray-700 dark:text-gray-300 space-y-1">
-            {actionsTaken.map((action, idx) => (
-              <li key={idx} className="py-1">{action}</li>
-            ))}
-          </ul>
-          {!showFullHistory && actionsTaken.length > 0 && (
-            <p className="text-xs text-gray-500 mt-3 italic border-t border-gray-100 dark:border-gray-700 pt-2">
-              Showing recent actions only. Click &quot;Show All History&quot; to see all rounds.
-            </p>
-          )}
-        </div>
-      </div>
+      )}
 
       {feedbackMessage && (
         <div className="mt-4 text-center text-sm text-green-600 dark:text-green-500">
