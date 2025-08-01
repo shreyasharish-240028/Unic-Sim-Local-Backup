@@ -40,11 +40,15 @@ function OCTContent() {
       .get(`${serverUrl}/quiz-status/oct`, { withCredentials: true })
       .then((res) => {
         setQuizCompleted(res.data.completed);
+        // If quiz is already completed, redirect to next step
+        if (res.data.completed) {
+          router.push('/video-quiz1');
+        }
       })
       .catch((err) => {
         console.error('Error checking quiz status:', err);
       });
-  }, []);
+  }, [router]);
 
   useEffect(() => {
     if (quizCompleted === false) {
@@ -147,6 +151,9 @@ function OCTContent() {
 
   if (quizCompleted === null)
     return <p className="text-center mt-10">Checking quiz status...</p>;
+
+  if (quizCompleted === true)
+    return <p className="text-center mt-10">You have already completed this test. Redirecting to next step...</p>;
 
   if (questions.length === 0)
     return <p className="text-center mt-10">Loading questions...</p>;
