@@ -1,51 +1,112 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import axios from 'axios';
+import { Loader2 } from 'lucide-react';
+
+const equityPlans = [
+  {
+    name: 'Basic',
+    description: 'Receive 10 tokens, deduct 12 at the end',
+    tokensReceived: 10,
+    tokensDeducted: 12,
+  },
+  {
+    name: 'Standard',
+    description: 'Receive 20 tokens, deduct 25 at the end',
+    tokensReceived: 20,
+    tokensDeducted: 25,
+  },
+  {
+    name: 'Premium',
+    description: 'Receive 30 tokens, deduct 40 at the end',
+    tokensReceived: 30,
+    tokensDeducted: 40,
+  },
+];
 
 interface EquityPlanProps {
-  onSubmit?: (value: number) => void;
+  onSubmit?: (data: { tokensReceived: number; tokensDeducted: number }) => void;
+  endpoint?: string;
 }
 
-export default function EquityPlan({ onSubmit }: EquityPlanProps) {
-  const [equityValue, setEquityValue] = useState<number>(5);
+export default function EquityPlan({ onSubmit, endpoint = 'sandbox' }: EquityPlanProps) {
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const isSubmitting = useRef(false);
 
-  const handleSubmit = () => {
-    if (onSubmit) {
-      onSubmit(equityValue);
+  const handleSubmit = async (tokensReceived: number, tokensDeducted: number) => {
+    // Prevent double submissions
+    if (isSubmitting.current) {
+      return;
     }
-  };
+    
+    isSubmitting.current = true;
+    setLoading(true);
+    setMessage('');
+    setError('');
+    
+    const requestData = { 
+      tokens_received: tokensReceived,
+      tokens_deducted: tokensDeducted
+    };
+    
+    try {
+      await axios.post(
+        `${process.env.NEXT_PUBLIC_SERVER_URL}/${endpoint}/equity-plan`,
+        requestData,
+        { withCredentials: true }
+      );
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = parseInt(e.target.value);
-    if (!isNaN(value) && value >= 5 && value <= 50) {
-      setEquityValue(value);
+      setMessage(`Successfully submitted equity plan. You received ${tokensReceived} tokens.`);
+      
+      if (onSubmit) {
+        onSubmit({ tokensReceived, tokensDeducted });
+      }
+    } catch (error: unknown) {
+      console.error('Error submitting equity plan:', error);
+      setError('Failed to submit equity plan. Please try again.');
+    } finally {
+      setLoading(false);
+      isSubmitting.current = false;
     }
   };
 
   return (
-    <div className="p-4 md:p-6 space-y-4 w-full max-w-xl mx-auto">
-
-      <h2 className="text-xl font-semibold">Equity Plan</h2>
-      
-
-      <div className="flex items-center space-x-2">
-        <Input
-          type="number"
-          min={5}
-          max={50}
-          value={equityValue}
-          onChange={handleInputChange}
-          className="w-24"
-        />
-        <span className="text-lg font-medium">%</span>
+    <div className="w-full p-6">
+      <h2 className="text-xl font-semibold mb-4 text-left">Equity Plan</h2>
+      <div className="flex flex-col md:flex-row justify-center gap-6">
+        {equityPlans.map((plan) => (
+          <div
+            key={plan.name}
+            className="flex flex-col items-center bg-white border border-gray-300 dark:bg-black dark:border-gray-700 rounded-xl shadow p-6 w-full max-w-xs"
+          >
+            <h3 className="text-xl font-semibold mb-2">{plan.name}</h3>
+            <p className="mb-4 text-gray-700 dark:text-gray-300">{plan.description}</p>
+            <Button
+              className="w-full mt-2 min-w-[80px] border bg-white text-black border-gray-300 hover:bg-gray-100 dark:bg-black dark:text-white dark:border-gray-700 dark:hover:bg-gray-800 text-sm"
+              onClick={() => handleSubmit(plan.tokensReceived, plan.tokensDeducted)}
+              variant="outline"
+              disabled={loading}
+            >
+              {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Submit
+            </Button>
+          </div>
+        ))}
       </div>
-      
-
-      <Button onClick={handleSubmit} className="w-full">
-        Submit
-      </Button>
+      {message && (
+        <div className="mt-4 p-4 text-center rounded-lg bg-muted text-muted-foreground text-sm dark:bg-muted/80 dark:text-white">
+          {message}
+        </div>
+      )}
+      {error && (
+        <div className="mt-4 p-4 text-center rounded-lg bg-red-100 text-red-800 text-sm">
+          {error}
+        </div>
+      )}
     </div>
   );
 } 
