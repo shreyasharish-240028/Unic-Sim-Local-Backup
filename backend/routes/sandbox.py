@@ -1,5 +1,5 @@
 from flask import Blueprint, request, jsonify, g
-from models import db, SandboxSignal, SandboxLaunch, SandboxHistory, EquityPlan, ComprehensionReinforcementQuestion, SandBoxSubscriptionTokens, QuizCompletion
+from models import db, SandboxSignal, SandboxLaunch, SandboxHistory, EquityPlan, ComprehensionReinforcementQuestion, SandBoxSubscriptionTokens, QuizCompletion, SandboxSummary
 import numpy as np
 from datetime import datetime
 from auth_utils import token_required
@@ -18,34 +18,46 @@ def calculate_remaining_tokens(user_id: int) -> int:
         action_type='product_launch'
     ).scalar() or 0
     
+    # Get tokens spent on subscription purchases
+    total_tokens_used_subscriptions = db.session.query(db.func.sum(SandboxHistory.tokens_spent)).filter_by(
+        user_id=user_id,
+        action_type='sub_purchase'
+    ).scalar() or 0
+    
+    # Get tokens spent on round advancement
+    total_tokens_used_round_advancement = db.session.query(db.func.sum(SandboxHistory.tokens_spent)).filter_by(
+        user_id=user_id,
+        action_type='round_advancement'
+    ).scalar() or 0
+    
     # Get tokens from equity plan
     equity_tokens = db.session.query(db.func.sum(EquityPlan.tokens)).filter_by(
         user_id=user_id
     ).scalar() or 0
     
-    total_tokens_used = total_tokens_used_signals + total_tokens_used_launches
+    total_tokens_used = total_tokens_used_signals + total_tokens_used_launches + total_tokens_used_subscriptions + total_tokens_used_round_advancement
     total_tokens_available = INITIAL_TOKENS + equity_tokens
     return max(total_tokens_available - total_tokens_used, 0)
 
 
 TRUE_MARKET_VALUES = {
-    "Market A": {"price": 65, "quality": 80, "demand": 70},
-    "Market B": {"price": 45, "quality": 60, "demand": 50},
+    "Market A": {"price": 65, "quality": 80, "demand": 7},
+    "Market B": {"price": 45, "quality": 60, "demand": 5},
 }
 
 
 FIXED_SIGNALS = {
-    "price_market_A":    [65.0, 64.5, 66.0, 65.2, 64.8, 66.1],
-    "quality_market_A":  [80.0, 79.5, 81.0, 80.2, 79.8, 81.1],
-    "demand_market_A":   [70.0, 69.5, 71.0, 70.2, 69.8, 71.1],
-    "price_market_B":    [45.0, 44.5, 46.0, 45.2, 44.8, 46.1],
-    "quality_market_B":  [60.0, 59.5, 61.0, 60.2, 59.8, 61.1],
-    "demand_market_B":   [50.0, 49.5, 51.0, 50.2, 49.8, 51.1],
+    "price_market_A":    [65.3, 64.5, 66.0, 65.2],
+    "quality_market_A":  [80.5, 79.5, 81.0, 80.2],
+    "demand_market_A":   [7.3, 6.5, 7.2, 7.1],
+    "price_market_B":    [45.8, 44.5, 46.0, 45.2],
+    "quality_market_B":  [60.9, 59.5, 61.0, 60.2],
+    "demand_market_B":   [5.2, 4.5, 5.1, 5.2],
 }
 
 
 INITIAL_TOKENS = 10
-TOTAL_ROUNDS = 6
+TOTAL_ROUNDS = 4
 
 @sandbox_bp.route("/api/sandbox/buy-signal", methods=["POST"])
 @token_required
@@ -221,10 +233,14 @@ def launch_product():
             return jsonify({"error": "Invalid market configuration."}), 400
             
         demand_a = true_vals_a["demand"]
-        revenue_a = max(0, (price_a * 0.5 + quality_a * 0.5) * demand_a / 100)
-        cost_a = 4.0 + price_a * 0.1 + quality_a * 0.05  # 4 tokens per market
-        profit_a = revenue_a - cost_a
-        market_share_a = revenue_a / (demand_a * 1.5)
+        idealprice_a = true_vals_a["price"]
+        idealquality_a = true_vals_a["quality"]
+        revenue_a = float(demand_a * np.exp(-0.05 * (price_a - idealprice_a) ** 2) * np.exp(-0.05 * (quality_a - idealquality_a) ** 2))
+        cost_a = 4.0  # 4 tokens per market
+        
+        # Check if revenue is too small
+        if revenue_a < 0.01:
+            revenue_a = 0.0
         
         launch_a = SandboxLaunch(
             user_id=user_id,
@@ -234,8 +250,8 @@ def launch_product():
             quality=quality_a,
             revenue=revenue_a,
             cost=cost_a,
-            profit=profit_a,
-            market_share=market_share_a,
+            profit=0,  # Not calculated
+            market_share=0,  # Not calculated
             timestamp=datetime.utcnow()
         )
         db.session.add(launch_a)
@@ -246,10 +262,14 @@ def launch_product():
             return jsonify({"error": "Invalid market configuration."}), 400
             
         demand_b = true_vals_b["demand"]
-        revenue_b = max(0, (price_b * 0.5 + quality_b * 0.5) * demand_b / 100)
-        cost_b = 4.0 + price_b * 0.1 + quality_b * 0.05  
-        profit_b = revenue_b - cost_b
-        market_share_b = revenue_b / (demand_b * 1.5)
+        idealprice_b = true_vals_b["price"]
+        idealquality_b = true_vals_b["quality"]
+        revenue_b = float(demand_b * np.exp(-0.05 * (price_b - idealprice_b) ** 2) * np.exp(-0.05 * (quality_b - idealquality_b) ** 2))
+        cost_b = 4.0  # 4 tokens per market
+        
+        # Check if revenue is too small
+        if revenue_b < 0.01:
+            revenue_b = 0.0
         
         launch_b = SandboxLaunch(
             user_id=user_id,
@@ -259,17 +279,21 @@ def launch_product():
             quality=quality_b,
             revenue=revenue_b,
             cost=cost_b,
-            profit=profit_b,
-            market_share=market_share_b,
+            profit=0,  # Not calculated
+            market_share=0,  # Not calculated
             timestamp=datetime.utcnow()
         )
         db.session.add(launch_b)
         
-        # Calculate totals
+        # Calculate total revenue only
         total_revenue = revenue_a + revenue_b
         total_cost = cost_a + cost_b
-        total_profit = profit_a + profit_b
-        total_market_share = market_share_a + market_share_b
+        
+        # Check if total revenue is too small
+        revenue_message = None
+        if total_revenue < 0.01:
+            revenue_message = "Product configuration too far from ideal. Revenue too small."
+            total_revenue = 0.0
         
         # Add history entry for dual market launch
         history_entry = SandboxHistory(
@@ -283,8 +307,8 @@ def launch_product():
             quality_b=quality_b,  # Market B quality
             revenue=total_revenue,
             cost=total_cost,
-            profit=total_profit,
-            market_share=total_market_share,
+            profit=0,  # Not calculated
+            market_share=0,  # Not calculated
             tokens_spent=launch_cost,
             timestamp=datetime.utcnow()
         )
@@ -294,18 +318,27 @@ def launch_product():
             {
                 "market": "Market A",
                 "revenue": revenue_a,
-                "cost": cost_a,
-                "profit": profit_a,
-                "market_share": market_share_a
+                "cost": cost_a
             },
             {
                 "market": "Market B", 
                 "revenue": revenue_b,
-                "cost": cost_b,
-                "profit": profit_b,
-                "market_share": market_share_b
+                "cost": cost_b
             }
         ]
+        
+        response_data = {
+            "results": results,
+            "total_revenue": total_revenue,
+            "total_cost": total_cost
+        }
+        
+        if revenue_message:
+            response_data["message"] = revenue_message
+        
+        db.session.commit()
+        
+        return jsonify(response_data)
         
     else:
         # Handle single market launch (existing logic)
@@ -314,10 +347,16 @@ def launch_product():
             return jsonify({"error": "Invalid market."}), 400
 
         demand = true_vals["demand"]
-        revenue = max(0, (price * 0.5 + quality * 0.5) * demand / 100)
-        cost = launch_cost + price * 0.1 + quality * 0.05
-        profit = revenue - cost
-        market_share = revenue / (demand * 1.5)
+        idealprice = true_vals["price"]
+        idealquality = true_vals["quality"]
+        revenue = float(demand * np.exp(-0.05 * (price - idealprice) ** 2) * np.exp(-0.05 * (quality - idealquality) ** 2))
+        cost = launch_cost  # Just the launch cost, no additional production costs
+
+        # Check if revenue is too small
+        revenue_message = None
+        if revenue < 0.01:
+            revenue_message = "Product configuration too far from ideal. Revenue too small."
+            revenue = 0.0
 
         launch = SandboxLaunch(
             user_id=user_id,
@@ -327,8 +366,8 @@ def launch_product():
             quality=quality,
             revenue=revenue,
             cost=cost,
-            profit=profit,
-            market_share=market_share,
+            profit=0,  # Not calculated
+            market_share=0,  # Not calculated
             timestamp=datetime.utcnow()
         )
         db.session.add(launch)
@@ -342,8 +381,8 @@ def launch_product():
             quality=quality,
             revenue=revenue,
             cost=cost,
-            profit=profit,
-            market_share=market_share,
+            profit=0,  # Not calculated
+            market_share=0,  # Not calculated
             tokens_spent=launch_cost,
             timestamp=datetime.utcnow()
         )
@@ -351,27 +390,25 @@ def launch_product():
         
         total_revenue = revenue
         total_cost = cost
-        total_profit = profit
-        total_market_share = market_share
         
         results = [{
             "market": market,
             "revenue": revenue,
-            "cost": cost,
-            "profit": profit,
-            "market_share": market_share
+            "cost": cost
         }]
-    
-    db.session.commit()
-
-    return jsonify({
-        "results": results,
-        "total_revenue": total_revenue,
-        "total_cost": total_cost,
-        "total_profit": total_profit,
-        "tokens_remaining": tokens_remaining - launch_cost,
-        "total_market_share": total_market_share
-    })
+        
+        response_data = {
+            "results": results,
+            "total_revenue": total_revenue,
+            "total_cost": total_cost
+        }
+        
+        if revenue_message:
+            response_data["message"] = revenue_message
+        
+        db.session.commit()
+        
+        return jsonify(response_data)
 
 @sandbox_bp.route("/api/sandbox/status", methods=["GET"])
 @token_required
@@ -426,8 +463,6 @@ def sandbox_status():
             # Dual market launch - aggregate the data
             total_revenue = sum(l.revenue for l in launch_records)
             total_cost = sum(l.cost for l in launch_records)
-            total_profit = sum(l.profit for l in launch_records)
-            total_market_share = sum(l.market_share for l in launch_records)
             
             launch_data = {
                 "market": "Market A and B",
@@ -435,8 +470,8 @@ def sandbox_status():
                 "quality": launch_records[0].quality,
                 "revenue": total_revenue,
                 "cost": total_cost,
-                "profit": total_profit,
-                "market_share": total_market_share,
+                "profit": 0,  # Not calculated
+                "market_share": 0,  # Not calculated
                 "timestamp": launch_records[0].timestamp.isoformat()
             }
 
@@ -448,6 +483,9 @@ def sandbox_status():
         if h.action_type == 'equity_plan' and h.round == 0:
             h.round = 1
             db.session.commit()
+        
+        if h.action_type == 'product_launch':
+            pass
         
         history_item = {
             "action_type": h.action_type,
@@ -473,8 +511,8 @@ def sandbox_status():
         if h.action_type == 'equity_plan':
             equity_plan = EquityPlan.query.filter_by(user_id=user_id).first()
             if equity_plan:
-                history_item["equity_percentage"] = equity_plan.percentage
-                history_item["equity_tokens_earned"] = equity_plan.tokens
+                history_item["equity_tokens_received"] = equity_plan.tokens
+                history_item["equity_tokens_deducted"] = equity_plan.tokens_deducted
         
         history_data.append(history_item)
 
@@ -494,22 +532,23 @@ def sandbox_status():
 @token_required
 def equity_plan():
     data = request.get_json()
-    percentage = data.get("percentage")
+    tokens_received = data.get("tokens_received")
+    tokens_deducted = data.get("tokens_deducted")
 
     user_id = g.user.get('user', {}).get('id')
     if not user_id:
         return jsonify({"error": "User ID not found."}), 400
 
-    if not percentage or not isinstance(percentage, int) or percentage < 5 or percentage > 50:
-        return jsonify({"error": "Percentage must be an integer between 5 and 50."}), 400
+    if not tokens_received or not isinstance(tokens_received, (int, float)) or tokens_received <= 0:
+        return jsonify({"error": f"Invalid tokens_received value: {tokens_received} (type: {type(tokens_received)})"}), 400
+
+    if not tokens_deducted or not isinstance(tokens_deducted, (int, float)) or tokens_deducted <= 0:
+        return jsonify({"error": f"Invalid tokens_deducted value: {tokens_deducted} (type: {type(tokens_deducted)})"}), 400
 
     # Check if user already has an equity plan
     existing_plan = EquityPlan.query.filter_by(user_id=user_id).first()
     if existing_plan:
         return jsonify({"error": "Equity plan already submitted."}), 400
-
-    # Calculate tokens: 1 token per 1%
-    tokens_earned = percentage
 
     # Get current round
     current_round = 1  # Default to round 1
@@ -520,8 +559,9 @@ def equity_plan():
 
     equity_plan = EquityPlan(
         user_id=user_id,
-        percentage=percentage,
-        tokens=tokens_earned,
+        percentage=tokens_received,  # Store tokens_received in percentage field for backward compatibility
+        tokens=tokens_received,
+        tokens_deducted=tokens_deducted,
         submitted_at=datetime.utcnow()
     )
     db.session.add(equity_plan)
@@ -535,15 +575,21 @@ def equity_plan():
     )
     db.session.add(history_entry)
     
-    db.session.commit()
+    try:
+        db.session.commit()
+    except Exception as e:
+        db.session.rollback()
+        print(f"Database error: {e}")  # Debug line
+        return jsonify({"error": f"Database error: {str(e)}"}), 500
 
+    # Calculate new total tokens available
     total_tokens_available = calculate_remaining_tokens(user_id)
 
     return jsonify({
-        "percentage": percentage,
-        "tokens_earned": tokens_earned,
+        "tokens_received": tokens_received,
+        "tokens_deducted": tokens_deducted,
         "total_tokens_available": total_tokens_available,
-        "message": f"Successfully submitted equity plan. You earned {tokens_earned} tokens."
+        "message": f"Successfully submitted equity plan. You received {tokens_received} tokens."
     })
 
 @sandbox_bp.route("/api/sandbox/summary", methods=["GET"])
@@ -563,7 +609,6 @@ def simulation_summary():
     total_launches = len(launches)
     total_revenue = sum(launch.revenue for launch in launches)
     total_cost = sum(launch.cost for launch in launches)
-    total_profit = sum(launch.profit for launch in launches)
     
 
     launches_by_round = {}
@@ -581,32 +626,66 @@ def simulation_summary():
             # Single market launch - cost 2 tokens
             total_tokens_spent_launches += 2
 
+    # Get tokens spent on round advancements
+    round_advancements = SandboxHistory.query.filter_by(
+        user_id=user_id, 
+        action_type='round_advancement'
+    ).all()
+    total_tokens_spent_round_advancements = sum(advancement.tokens_spent for advancement in round_advancements)
+
     # Get equity plan if exists
     equity_plan = EquityPlan.query.filter_by(user_id=user_id).first()
-    equity_percentage = 0
     equity_tokens_earned = 0
+    equity_tokens_deducted = 0
     if equity_plan:
-        equity_percentage = equity_plan.percentage
         equity_tokens_earned = equity_plan.tokens
+        equity_tokens_deducted = equity_plan.tokens_deducted
 
-    # Calculate final revenue after equity deduction
+    # Calculate final revenue (no equity percentage deduction)
     final_revenue = total_revenue
-    if equity_plan:
-        equity_deduction = total_revenue * (equity_percentage / 100)
-        final_revenue = total_revenue - equity_deduction
 
-    # Calculate total tokens spent and remaining
-    total_tokens_spent = total_tokens_spent_signals + total_tokens_spent_launches
+    # Calculate total tokens spent and remaining (including equity deduction)
+    total_tokens_spent = total_tokens_spent_signals + total_tokens_spent_launches + total_tokens_spent_round_advancements
     total_tokens_available = INITIAL_TOKENS + equity_tokens_earned
-    remaining_tokens = total_tokens_available - total_tokens_spent
+    remaining_tokens = total_tokens_available - total_tokens_spent - equity_tokens_deducted
 
-    # Get signals by type
-    signals_by_type = {}
+    # Calculate final tokens: Initial Tokens + Revenue - Tokens Spent - Equity Deductions
+    final_tokens = INITIAL_TOKENS + total_revenue - total_tokens_spent - equity_tokens_deducted
+
+    # Store summary data in database
+    existing_summary = SandboxSummary.query.filter_by(user_id=user_id).first()
+    if existing_summary:
+        # Update existing summary
+        existing_summary.total_revenue = total_revenue
+        existing_summary.final_tokens = final_tokens
+    else:
+        # Create new summary
+        new_summary = SandboxSummary(
+            user_id=user_id,
+            total_revenue=total_revenue,
+            final_tokens=final_tokens
+        )
+        db.session.add(new_summary)
+    
+    try:
+        db.session.commit()
+    except Exception as e:
+        db.session.rollback()
+        print(f"Error saving sandbox summary: {e}")
+
+    # Get signals by type and market
+    signals_by_type_and_market = {}
     for signal in signals:
         signal_type = signal.signal_type
-        if signal_type not in signals_by_type:
-            signals_by_type[signal_type] = 0
-        signals_by_type[signal_type] += 1
+        market = signal.market
+        
+        if signal_type not in signals_by_type_and_market:
+            signals_by_type_and_market[signal_type] = {}
+        
+        if market not in signals_by_type_and_market[signal_type]:
+            signals_by_type_and_market[signal_type][market] = 0
+        
+        signals_by_type_and_market[signal_type][market] += 1
 
     # Get subscription tokens
     subscription = SandBoxSubscriptionTokens.query.filter_by(user_id=user_id).first()
@@ -616,18 +695,17 @@ def simulation_summary():
         "summary": {
             "user_id": user_id,
             "total_signals": total_signals,
-            "signals_by_type": signals_by_type,
+            "signals_by_type": signals_by_type_and_market,
             "total_launches": total_launches,
             "total_revenue": round(total_revenue, 2),
             "total_cost": round(total_cost, 2),
-            "total_profit": round(total_profit, 2),
-            "final_revenue_after_equity": round(final_revenue, 2),
+            "final_revenue": round(final_revenue, 2),
             "tokens_spent": total_tokens_spent,
             "tokens_earned_from_equity": equity_tokens_earned,
+            "tokens_deducted_from_equity": equity_tokens_deducted,
             "remaining_tokens": remaining_tokens,
-            "equity_percentage": equity_percentage,
-            "equity_deduction": round(total_revenue * (equity_percentage / 100), 2) if equity_plan else 0,
-            "subscription_tokens": subscription_tokens
+            "subscription_tokens": subscription_tokens,
+            "final_tokens": round(final_tokens, 2)
         }
     })
 
@@ -660,6 +738,11 @@ def buy_subscription():
     if not tokens or not isinstance(tokens, int):
         return jsonify({"error": "Invalid number of tokens provided."}), 400
 
+    # Check if user has enough tokens
+    tokens_remaining = calculate_remaining_tokens(user_id)
+    if tokens_remaining < tokens:
+        return jsonify({"error": "Insufficient tokens to purchase subscription."}), 400
+
     # Determine plan name based on tokens
     plan_names = {2: 'Basic', 4: 'Standard', 6: 'Premium'}
     plan_name = plan_names.get(tokens, 'Custom')
@@ -686,7 +769,7 @@ def buy_subscription():
         user_id=user_id,
         round=current_round,
         action_type='sub_purchase',
-        tokens_spent=0,  
+        tokens_spent=tokens,  # Deduct the actual cost
         timestamp=datetime.utcnow()
     )
     db.session.add(history_entry)
@@ -735,3 +818,50 @@ def check_sandbox_completion():
     ).first()
     
     return jsonify({"completed": completion is not None}), 200
+
+@sandbox_bp.route("/api/sandbox/advance-round", methods=["POST"])
+@token_required
+def advance_round():
+    user_id = g.user.get('user', {}).get('id')
+    if not user_id:
+        return jsonify({"error": "User ID not found."}), 400
+
+    data = request.get_json()
+    current_round = data.get("current_round")
+    
+    if not current_round or not isinstance(current_round, int):
+        return jsonify({"error": "Invalid current round provided."}), 400
+
+    # Check if user has enough tokens for round advancement
+    tokens_remaining = calculate_remaining_tokens(user_id)
+    if tokens_remaining < 1:
+        return jsonify({"error": "Insufficient tokens to advance to next round."}), 400
+
+    # Get current round
+    new_round = current_round + 1
+    
+    # Add history entry for round advancement
+    history_entry = SandboxHistory(
+        user_id=user_id,
+        round=new_round,
+        action_type='round_advancement',
+        tokens_spent=1,  # Deduct 1 token for round advancement
+        timestamp=datetime.utcnow()
+    )
+    db.session.add(history_entry)
+    
+    try:
+        db.session.commit()
+    except Exception as e:
+        db.session.rollback()
+        print(f"Database error: {e}")
+        return jsonify({"error": f"Database error: {str(e)}"}), 500
+
+    # Calculate new total tokens available
+    total_tokens_available = calculate_remaining_tokens(user_id)
+
+    return jsonify({
+        "new_round": new_round,
+        "tokens_remaining": total_tokens_available,
+        "message": f"Advanced to round {new_round}. 1 token deducted."
+    })
