@@ -1,5 +1,5 @@
 from flask import Blueprint, request, jsonify, g
-from models import db, ExperimentSignal, ExperimentLaunch, ExperimentHistory, ExperimentEquityPlan, ComprehensionReinforcementQuestion, ExperimentSubscriptionTokens, QuizCompletion
+from models import db, ExperimentSignal, ExperimentLaunch, ExperimentHistory, ExperimentEquityPlan, ExperimentSubscriptionTokens, QuizCompletion, ExperimentSummary
 import numpy as np
 from datetime import datetime
 from auth_utils import token_required
@@ -31,12 +31,24 @@ def calculate_remaining_tokens(user_id: int) -> int:
         action_type='product_launch'
     ).scalar() or 0
     
+    # Get tokens spent on subscription purchases
+    total_tokens_used_subscriptions = db.session.query(db.func.sum(ExperimentHistory.tokens_spent)).filter_by(
+        user_id=user_id,
+        action_type='sub_purchase'
+    ).scalar() or 0
+    
+    # Get tokens spent on round advancement
+    total_tokens_used_round_advancement = db.session.query(db.func.sum(ExperimentHistory.tokens_spent)).filter_by(
+        user_id=user_id,
+        action_type='round_advancement'
+    ).scalar() or 0
+    
     # Get tokens from equity plan
     equity_tokens = db.session.query(db.func.sum(ExperimentEquityPlan.tokens)).filter_by(
         user_id=user_id
     ).scalar() or 0
     
-    total_tokens_used = total_tokens_used_signals + total_tokens_used_launches
+    total_tokens_used = total_tokens_used_signals + total_tokens_used_launches + total_tokens_used_subscriptions + total_tokens_used_round_advancement
     total_tokens_available = INITIAL_TOKENS + equity_tokens
     return max(float(total_tokens_available) - float(total_tokens_used), 0.00)
 
@@ -131,7 +143,12 @@ def buy_signal():
     history_entry.signal_value = signal_value  # Store the signal value in history
     db.session.add(history_entry)
     
-    db.session.commit()
+    try:
+        db.session.commit()
+    except Exception as e:
+        db.session.rollback()
+        print(f"Database error: {e}")  # Debug line
+        return jsonify({"error": f"Database error: {str(e)}"}), 500
 
     return jsonify({
         "signal_value": signal_value,
@@ -188,10 +205,12 @@ def launch_product():
         idealprice_a = true_vals_a["price"]
         idealquality_a = true_vals_a["quality"]
         revenue_a = float(demand_a * np.exp(-0.05 * (price_a - idealprice_a) ** 2) * np.exp(-0.05 * (quality_a - idealquality_a) ** 2))
-        cost_a = 2 + price_a * 0.1 + quality_a * 0.05
-        profit_a = float(revenue_a - cost_a)
-        market_share_a = float(revenue_a / (demand_a * 1.5))
-
+        cost_a = 4.0  # 4 tokens per market
+        
+        # Check if revenue is too small
+        if revenue_a < 0.01:
+            revenue_a = 0.0
+        
         launch_a = ExperimentLaunch(
             user_id=user_id,
             round=round_num,
@@ -200,25 +219,27 @@ def launch_product():
             quality=quality_a,
             revenue=revenue_a,
             cost=cost_a,
-            profit=profit_a,
-            market_share=market_share_a,
+            profit=0,  # Not calculated
+            market_share=0,  # Not calculated
             timestamp=datetime.utcnow()
         )
         db.session.add(launch_a)
-
+        
         # Launch in Market B
         true_vals_b = TRUE_MARKET_VALUES.get("Market B")
         if not true_vals_b:
-            return jsonify({"error": "Invalid Market B."}), 400
-
+            return jsonify({"error": "Invalid market configuration."}), 400
+            
         demand_b = true_vals_b["demand"]
         idealprice_b = true_vals_b["price"]
         idealquality_b = true_vals_b["quality"]
         revenue_b = float(demand_b * np.exp(-0.05 * (price_b - idealprice_b) ** 2) * np.exp(-0.05 * (quality_b - idealquality_b) ** 2))
-        cost_b = 2 
-        profit_b = float(revenue_b - cost_b)
-        market_share_b = float(revenue_b / (demand_b * 1.5))
-
+        cost_b = 4.0  # 4 tokens per market
+        
+        # Check if revenue is too small
+        if revenue_b < 0.01:
+            revenue_b = 0.0
+        
         launch_b = ExperimentLaunch(
             user_id=user_id,
             round=round_num,
@@ -227,16 +248,21 @@ def launch_product():
             quality=quality_b,
             revenue=revenue_b,
             cost=cost_b,
-            profit=profit_b,
-            market_share=market_share_b,
+            profit=0,  # Not calculated
+            market_share=0,  # Not calculated
             timestamp=datetime.utcnow()
         )
         db.session.add(launch_b)
 
-        # Calculate totals 
+        # Calculate total revenue only
         total_revenue = revenue_a + revenue_b
         total_cost = cost_a + cost_b
-        total_profit = profit_a + profit_b
+
+        # Check if total revenue is too small
+        revenue_message = None
+        if total_revenue < 0.01:
+            revenue_message = "Product configuration too far from ideal. Revenue too small."
+            total_revenue = 0.0
 
         # Add history entry for dual market launch
         history_entry = ExperimentHistory(
@@ -250,22 +276,29 @@ def launch_product():
             quality_b=quality_b,  # Market B quality
             revenue=total_revenue,
             cost=total_cost,
-            profit=total_profit,
-            market_share=float((market_share_a + market_share_b) / 2),
+            profit=0,  # Not calculated
+            market_share=0,  # Not calculated
             tokens_spent=launch_cost,
             timestamp=datetime.utcnow()
         )
         db.session.add(history_entry)
 
-        db.session.commit()
+        try:
+            db.session.commit()
+        except Exception as e:
+            db.session.rollback()
+            print(f"Database error: {e}")  # Debug line
+            return jsonify({"error": f"Database error: {str(e)}"}), 500
 
-        return jsonify({
+        response_data = {
             "revenue": total_revenue,
-            "cost": total_cost,
-            "net_profit": total_profit,
-            "tokens_remaining": tokens_remaining - launch_cost,
-            "market_share": float((market_share_a + market_share_b) / 2)
-        })
+            "cost": total_cost
+        }
+        
+        if revenue_message:
+            response_data["message"] = revenue_message
+        
+        return jsonify(response_data)
 
     else:
         # Single market launch
@@ -300,8 +333,14 @@ def launch_product():
         idealquality = true_vals["quality"]
         revenue = float(demand * np.exp(-0.05 * (price - idealprice) ** 2) * np.exp(-0.05 * (quality - idealquality) ** 2))
         cost = launch_cost
-        profit = float(revenue - cost)
-        market_share = float(revenue / (demand * 1.5)) 
+        profit = 0  # Not calculated
+        market_share = 0  # Not calculated
+
+        # Check if revenue is too small
+        revenue_message = None
+        if revenue < 0.01:
+            revenue_message = "Product configuration too far from ideal. Revenue too small."
+            revenue = 0.0
 
         launch = ExperimentLaunch(
             user_id=user_id,
@@ -333,15 +372,32 @@ def launch_product():
         )
         db.session.add(history_entry)
         
-        db.session.commit()
-
-        return jsonify({
+        total_revenue = revenue
+        total_cost = cost
+        
+        results = [{
+            "market": market,
             "revenue": revenue,
-            "cost": cost,
-            "net_profit": profit,
-            "tokens_remaining": tokens_remaining - launch_cost,
-            "market_share": market_share
-        })
+            "cost": cost
+        }]
+        
+        try:
+            db.session.commit()
+        except Exception as e:
+            db.session.rollback()
+            print(f"Database error: {e}")  # Debug line
+            return jsonify({"error": f"Database error: {str(e)}"}), 500
+
+        response_data = {
+            "results": results,
+            "total_revenue": total_revenue,
+            "total_cost": total_cost
+        }
+        
+        if revenue_message:
+            response_data["message"] = revenue_message
+        
+        return jsonify(response_data)
 
 @experiment_bp.route("/api/experiment/status", methods=["GET"])
 @token_required
@@ -386,8 +442,8 @@ def experiment_status():
             "quality": launch_record.quality,
             "revenue": launch_record.revenue,
             "cost": launch_record.cost,
-            "profit": launch_record.profit,
-            "market_share": launch_record.market_share,
+            "profit": 0,  # Not calculated
+            "market_share": 0,  # Not calculated
             "timestamp": launch_record.timestamp.isoformat()
         }
 
@@ -425,8 +481,8 @@ def experiment_status():
         if h.action_type == 'equity_plan':
             equity_plan = ExperimentEquityPlan.query.filter_by(user_id=user_id).first()
             if equity_plan:
-                history_item["equity_percentage"] = equity_plan.percentage
-                history_item["equity_tokens_earned"] = equity_plan.tokens
+                history_item["equity_tokens_received"] = equity_plan.tokens
+                history_item["equity_tokens_deducted"] = equity_plan.tokens_deducted
         
         history_data.append(history_item)
 
@@ -446,21 +502,22 @@ def experiment_status():
 @token_required
 def equity_plan():
     data = request.get_json()
-    percentage = data.get("percentage")
+    tokens_received = data.get("tokens_received")
+    tokens_deducted = data.get("tokens_deducted")
 
     user_id = g.user.get('user', {}).get('id')
     if not user_id:
         return jsonify({"error": "User ID not found."}), 400
 
-    if not percentage or not isinstance(percentage, int) or percentage < 5 or percentage > 50:
-        return jsonify({"error": "Percentage must be an integer between 5 and 50."}), 400
+    if not tokens_received or not isinstance(tokens_received, (int, float)) or tokens_received <= 0:
+        return jsonify({"error": f"Invalid tokens_received value: {tokens_received} (type: {type(tokens_received)})"}), 400
+
+    if not tokens_deducted or not isinstance(tokens_deducted, (int, float)) or tokens_deducted <= 0:
+        return jsonify({"error": f"Invalid tokens_deducted value: {tokens_deducted} (type: {type(tokens_deducted)})"}), 400
 
     existing_plan = ExperimentEquityPlan.query.filter_by(user_id=user_id).first()
     if existing_plan:
         return jsonify({"error": "Equity plan already submitted."}), 400
-
-    # Calculate tokens: 1 token per 1%
-    tokens_earned = percentage
 
     # Get current round
     current_round = 1  
@@ -471,8 +528,9 @@ def equity_plan():
 
     equity_plan = ExperimentEquityPlan(
         user_id=user_id,
-        percentage=percentage,
-        tokens=tokens_earned,
+        percentage=tokens_received,  # Store tokens_received in percentage field for backward compatibility
+        tokens=tokens_received,
+        tokens_deducted=tokens_deducted,
         submitted_at=datetime.utcnow()
     )
     db.session.add(equity_plan)
@@ -487,16 +545,21 @@ def equity_plan():
     )
     db.session.add(history_entry)
     
-    db.session.commit()
+    try:
+        db.session.commit()
+    except Exception as e:
+        db.session.rollback()
+        print(f"Database error: {e}")  # Debug line
+        return jsonify({"error": f"Database error: {str(e)}"}), 500
 
     # Calculate new total tokens available
     total_tokens_available = calculate_remaining_tokens(user_id)
 
     return jsonify({
-        "percentage": percentage,
-        "tokens_earned": tokens_earned,
+        "tokens_received": tokens_received,
+        "tokens_deducted": tokens_deducted,
         "total_tokens_available": total_tokens_available,
-        "message": f"Successfully submitted equity plan. You earned {tokens_earned} tokens."
+        "message": f"Successfully submitted equity plan. You received {tokens_received} tokens."
     })
 
 @experiment_bp.route("/api/experiment/summary", methods=["GET"])
@@ -516,35 +579,68 @@ def experiment_summary():
     total_launches = len(launches)
     total_revenue = sum(launch.revenue for launch in launches)
     total_cost = sum(launch.cost for launch in launches)
-    total_profit = sum(launch.profit for launch in launches)
     total_tokens_spent_launches = total_launches * 4  # Each launch costs 4 tokens
+
+    # Get tokens spent on round advancements
+    round_advancements = ExperimentHistory.query.filter_by(
+        user_id=user_id, 
+        action_type='round_advancement'
+    ).all()
+    total_tokens_spent_round_advancements = sum(advancement.tokens_spent for advancement in round_advancements)
 
     # Get equity plan if exists
     equity_plan = ExperimentEquityPlan.query.filter_by(user_id=user_id).first()
-    equity_percentage = 0
     equity_tokens_earned = 0
+    equity_tokens_deducted = 0
     if equity_plan:
-        equity_percentage = equity_plan.percentage
         equity_tokens_earned = equity_plan.tokens
+        equity_tokens_deducted = equity_plan.tokens_deducted
 
-    # Calculate final revenue after equity deduction
+    # Calculate final revenue (no equity percentage deduction)
     final_revenue = total_revenue
-    if equity_plan:
-        equity_deduction = total_revenue * (equity_percentage / 100)
-        final_revenue = total_revenue - equity_deduction
 
-    # Calculate total tokens spent and remaining
-    total_tokens_spent = total_tokens_spent_signals + total_tokens_spent_launches
+    # Calculate total tokens spent and remaining (including equity deduction)
+    total_tokens_spent = total_tokens_spent_signals + total_tokens_spent_launches + total_tokens_spent_round_advancements
     total_tokens_available = INITIAL_TOKENS + equity_tokens_earned
-    remaining_tokens = total_tokens_available - total_tokens_spent
+    remaining_tokens = total_tokens_available - total_tokens_spent - equity_tokens_deducted
 
-    # Get signals by type
-    signals_by_type = {}
+    # Calculate final tokens: Initial Tokens + Revenue - Tokens Spent - Equity Deductions
+    final_tokens = INITIAL_TOKENS + total_revenue - total_tokens_spent - equity_tokens_deducted
+
+    # Store summary data in database
+    existing_summary = ExperimentSummary.query.filter_by(user_id=user_id).first()
+    if existing_summary:
+        # Update existing summary
+        existing_summary.total_revenue = total_revenue
+        existing_summary.final_tokens = final_tokens
+    else:
+        # Create new summary
+        new_summary = ExperimentSummary(
+            user_id=user_id,
+            total_revenue=total_revenue,
+            final_tokens=final_tokens
+        )
+        db.session.add(new_summary)
+    
+    try:
+        db.session.commit()
+    except Exception as e:
+        db.session.rollback()
+        print(f"Error saving experiment summary: {e}")
+
+    # Get signals by type and market
+    signals_by_type_and_market = {}
     for signal in signals:
         signal_type = signal.signal_type
-        if signal_type not in signals_by_type:
-            signals_by_type[signal_type] = 0
-        signals_by_type[signal_type] += 1
+        market = signal.market
+        
+        if signal_type not in signals_by_type_and_market:
+            signals_by_type_and_market[signal_type] = {}
+        
+        if market not in signals_by_type_and_market[signal_type]:
+            signals_by_type_and_market[signal_type][market] = 0
+        
+        signals_by_type_and_market[signal_type][market] += 1
 
     # Get subscription tokens
     subscription = ExperimentSubscriptionTokens.query.filter_by(user_id=user_id).first()
@@ -554,18 +650,17 @@ def experiment_summary():
         "summary": {
             "user_id": user_id,
             "total_signals": total_signals,
-            "signals_by_type": signals_by_type,
+            "signals_by_type": signals_by_type_and_market,
             "total_launches": total_launches,
             "total_revenue": round(total_revenue, 2),
             "total_cost": round(total_cost, 2),
-            "total_profit": round(total_profit, 2),
-            "final_revenue_after_equity": round(final_revenue, 2),
+            "final_revenue": round(final_revenue, 2),
             "tokens_spent": total_tokens_spent,
             "tokens_earned_from_equity": equity_tokens_earned,
+            "tokens_deducted_from_equity": equity_tokens_deducted,
             "remaining_tokens": remaining_tokens,
-            "equity_percentage": equity_percentage,
-            "equity_deduction": round(total_revenue * (equity_percentage / 100), 2) if equity_plan else 0,
-            "subscription_tokens": subscription_tokens
+            "subscription_tokens": subscription_tokens,
+            "final_tokens": round(final_tokens, 2)
         }
     })
 
@@ -580,6 +675,11 @@ def buy_subscription():
 
     if not tokens or not isinstance(tokens, int):
         return jsonify({"error": "Invalid number of tokens provided."}), 400
+
+    # Check if user has enough tokens
+    tokens_remaining = calculate_remaining_tokens(user_id)
+    if tokens_remaining < tokens:
+        return jsonify({"error": "Insufficient tokens to purchase subscription."}), 400
 
     # Determine plan name based on tokens
     plan_names = {2: 'Basic', 4: 'Standard', 6: 'Premium'}
@@ -608,14 +708,19 @@ def buy_subscription():
         user_id=user_id,
         round=current_round,
         action_type='sub_purchase',
-        tokens_spent=0,  
+        tokens_spent=tokens,  # Deduct the actual cost
         timestamp=datetime.utcnow()
     )
     db.session.add(history_entry)
     
     history_entry.signal_type = f"{plan_name}_{tokens}"
     
-    db.session.commit()
+    try:
+        db.session.commit()
+    except Exception as e:
+        db.session.rollback()
+        print(f"Database error: {e}")  # Debug line
+        return jsonify({"error": f"Database error: {str(e)}"}), 500
 
     return jsonify({
         "message": f"Successfully purchased {tokens} tokens.",
@@ -642,7 +747,12 @@ def mark_experiment_completion():
         quiz_name='experiment'
     )
     db.session.add(completion)
-    db.session.commit()
+    try:
+        db.session.commit()
+    except Exception as e:
+        db.session.rollback()
+        print(f"Database error: {e}")  # Debug line
+        return jsonify({"error": f"Database error: {str(e)}"}), 500
     
     return jsonify({"message": "Experiment marked as completed"}), 200
 
@@ -657,3 +767,103 @@ def check_experiment_completion():
     ).first()
     
     return jsonify({"completed": completion is not None}), 200 
+
+@experiment_bp.route("/api/experiment/advance-round", methods=["POST"])
+@token_required
+def advance_round():
+    user_id = g.user.get('user', {}).get('id')
+    if not user_id:
+        return jsonify({"error": "User ID not found."}), 400
+
+    data = request.get_json()
+    current_round = data.get("current_round")
+    
+    if not current_round or not isinstance(current_round, int):
+        return jsonify({"error": "Invalid current round provided."}), 400
+
+    # Check if user has enough tokens for round advancement
+    tokens_remaining = calculate_remaining_tokens(user_id)
+    if tokens_remaining < 1:
+        return jsonify({"error": "Insufficient tokens to advance to next round."}), 400
+
+    # Get current round
+    new_round = current_round + 1
+    
+    # Add history entry for round advancement
+    history_entry = ExperimentHistory(
+        user_id=user_id,
+        round=new_round,
+        action_type='round_advancement',
+        tokens_spent=1,  # Deduct 1 token for round advancement
+        timestamp=datetime.utcnow()
+    )
+    db.session.add(history_entry)
+    
+    try:
+        db.session.commit()
+    except Exception as e:
+        db.session.rollback()
+        print(f"Database error: {e}")
+        return jsonify({"error": f"Database error: {str(e)}"}), 500
+
+    # Calculate new total tokens available
+    total_tokens_available = calculate_remaining_tokens(user_id)
+
+    return jsonify({
+        "new_round": new_round,
+        "tokens_remaining": total_tokens_available,
+        "message": f"Advanced to round {new_round}. 1 token deducted."
+    })
+
+@experiment_bp.route("/api/experiment/delete-user-data", methods=["DELETE"])
+@token_required
+def delete_user_data():
+    print("DELETE /api/experiment/delete-user-data endpoint called")
+    user_id = g.user.get('user', {}).get('id')
+    print(f"User ID: {user_id}")
+    if not user_id:
+        return jsonify({"error": "User ID not found."}), 400
+
+    try:
+        print("Starting deletion of user data...")
+        # Delete all records for the user from all tables
+        # Equity plan tables
+        db.session.execute(db.text("DELETE FROM equity_plan WHERE user_id = :user_id"), {"user_id": user_id})
+        print("Deleted from equity_plan")
+        
+        # Sandbox tables
+        db.session.execute(db.text("DELETE FROM sandbox_launch WHERE user_id = :user_id"), {"user_id": user_id})
+        db.session.execute(db.text("DELETE FROM sandbox_history WHERE user_id = :user_id"), {"user_id": user_id})
+        db.session.execute(db.text("DELETE FROM sandbox_signals WHERE user_id = :user_id"), {"user_id": user_id})
+        db.session.execute(db.text("DELETE FROM sandbox_subscription_tokens WHERE user_id = :user_id"), {"user_id": user_id})
+        print("Deleted from sandbox tables")
+        
+        # Experiment tables
+        db.session.execute(db.text("DELETE FROM experiment_equity_plan WHERE user_id = :user_id"), {"user_id": user_id})
+        db.session.execute(db.text("DELETE FROM experiment_history WHERE user_id = :user_id"), {"user_id": user_id})
+        db.session.execute(db.text("DELETE FROM experiment_launch WHERE user_id = :user_id"), {"user_id": user_id})
+        db.session.execute(db.text("DELETE FROM experiment_signals WHERE user_id = :user_id"), {"user_id": user_id})
+        db.session.execute(db.text("DELETE FROM experiment_subscription_tokens WHERE user_id = :user_id"), {"user_id": user_id})
+        print("Deleted from experiment tables")
+        
+        # Summary tables
+        db.session.execute(db.text("DELETE FROM sandbox_summary WHERE user_id = :user_id"), {"user_id": user_id})
+        db.session.execute(db.text("DELETE FROM experiment_summary WHERE user_id = :user_id"), {"user_id": user_id})
+        print("Deleted from summary tables")
+        
+        # Quiz completion table
+        db.session.execute(db.text("DELETE FROM quiz_completion WHERE user_id = :user_id"), {"user_id": user_id})
+        print("Deleted from quiz_completion")
+        
+        db.session.commit()
+        print("Database commit successful")
+        
+        return jsonify({
+            "message": f"Successfully deleted all data for user {user_id}",
+            "user_id": user_id
+        }), 200
+        
+    except Exception as e:
+        db.session.rollback()
+        print(f"Database error: {e}")
+        return jsonify({"error": f"Database error: {str(e)}"}), 500 
