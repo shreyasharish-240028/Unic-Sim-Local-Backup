@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from '@/components/ui/button';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { Loader2 } from 'lucide-react';
 
@@ -13,20 +13,56 @@ const plans = [
   },
   {
     name: 'Standard',
-    description: '4 signals',
+    description: '5 signals',
     tokens: 4,
   },
   {
     name: 'Premium',
-    description: '6 signals',
+    description: '9 signals',
     tokens: 6,
   },
 ];
 
-export default function SubscriptionPlan({ onBuy }: { onBuy?: () => void }) {
+interface SubscriptionPlanProps {
+  onBuy?: () => void;
+  endpoint?: string; // specify the endpoint
+}
+
+export default function SubscriptionPlan({ onBuy, endpoint = 'sandbox' }: SubscriptionPlanProps) {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [userPlan, setUserPlan] = useState<number | null>(null); // Track which plan user has purchased
+
+  // Check user's subscription history on component mount
+  useEffect(() => {
+    const checkUserPlan = async () => {
+      try {
+        const response = await axios.get(
+          `${process.env.NEXT_PUBLIC_SERVER_URL}/${endpoint}/status`,
+          { withCredentials: true }
+        );
+        
+        // Check if user has any subscription tokens
+        const subscriptionTokens = response.data.subscription_tokens;
+        if (subscriptionTokens > 0) {
+          // Determine which plan they have based on subscription tokens
+    
+          if (subscriptionTokens >= 6) {
+            setUserPlan(6); // Premium
+          } else if (subscriptionTokens >= 4) {
+            setUserPlan(4); // Standard
+          } else if (subscriptionTokens >= 2) {
+            setUserPlan(2); // Basic
+          }
+        }
+      } catch (error) {
+        console.error('Error checking user plan:', error);
+      }
+    };
+
+    checkUserPlan();
+  }, [endpoint]);
 
   const handleBuy = async (tokens: number) => {
     setLoading(true);
@@ -34,7 +70,7 @@ export default function SubscriptionPlan({ onBuy }: { onBuy?: () => void }) {
     setError('');
     try {
       const response = await axios.post(
-        `${process.env.NEXT_PUBLIC_SERVER_URL}/sandbox/buy-subscription`,
+        `${process.env.NEXT_PUBLIC_SERVER_URL}/${endpoint}/buy-subscription`,
         { tokens },
         { withCredentials: true }
       );
@@ -42,6 +78,7 @@ export default function SubscriptionPlan({ onBuy }: { onBuy?: () => void }) {
       const data = response.data;
 
       setMessage(`Successfully bought ${tokens} subscription tokens. Total: ${data.total_subscription_tokens}`);
+      setUserPlan(tokens); // Update the user's plan
       if (onBuy) {
           onBuy();
       }
@@ -57,24 +94,37 @@ export default function SubscriptionPlan({ onBuy }: { onBuy?: () => void }) {
     <div className="w-full p-6">
       <h2 className="text-xl font-semibold mb-4 text-left">Subscription Plan</h2>
       <div className="flex flex-col md:flex-row justify-center gap-6">
-        {plans.map((plan) => (
-          <div
-            key={plan.name}
-            className="flex flex-col items-center bg-white border border-gray-300 dark:bg-black dark:border-gray-700 rounded-xl shadow p-6 w-full max-w-xs"
-          >
-            <h3 className="text-xl font-semibold mb-2">{plan.name}</h3>
-            <p className="mb-4 text-gray-700 dark:text-gray-300">{plan.description}</p>
-            <Button
-              className="w-full mt-2 min-w-[80px] border bg-white text-black border-gray-300 hover:bg-gray-100 dark:bg-black dark:text-white dark:border-gray-700 dark:hover:bg-gray-800"
-              onClick={() => handleBuy(plan.tokens)}
-              variant="outline"
-              disabled={loading}
+        {plans.map((plan) => {
+          const isUserPlan = userPlan === plan.tokens;
+          const isDisabled = userPlan !== null && !isUserPlan;
+          
+          return (
+            <div
+              key={plan.name}
+              className={`flex flex-col items-center bg-white border border-gray-300 dark:bg-black dark:border-gray-700 rounded-xl shadow p-6 w-full max-w-xs ${
+                isDisabled ? 'opacity-50' : ''
+              }`}
             >
-              {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Buy
-            </Button>
-          </div>
-        ))}
+              <h3 className="text-xl font-semibold mb-2">{plan.name}</h3>
+              <p className="mb-4 text-gray-700 dark:text-gray-300">{plan.description}</p>
+              <Button
+                className="w-full mt-2 min-w-[80px] border bg-white text-black border-gray-300 hover:bg-gray-100 dark:bg-black dark:text-white dark:border-gray-700 dark:hover:bg-gray-800 text-sm"
+                onClick={() => handleBuy(plan.tokens)}
+                variant="outline"
+                disabled={loading || isDisabled}
+              >
+                {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {isUserPlan ? `Buy (-${plan.tokens} Tokens)` : `Buy ($${plan.tokens})`}
+              </Button>
+              {isUserPlan && (
+                <p className="text-xs text-green-600 dark:text-green-400 mt-2">Your current plan</p>
+              )}
+              {isDisabled && (
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">Plan locked</p>
+              )}
+            </div>
+          );
+        })}
       </div>
       {message && (
         <div className="mt-4 p-4 text-center rounded-lg bg-muted text-muted-foreground text-sm dark:bg-muted/80 dark:text-white">
