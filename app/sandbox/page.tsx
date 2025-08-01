@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import LeftPanel from "../components/left-panel";
 import CenterPanel from "../components/center-panel";
 import RightPanel from "../components/right-panel";
-import DiagramWithCaption from "@/components/AdvisorySignalDiagram";
+import DiagramWithCaption from "@/app/components/AdvisorySignalDiagram";
 
 const serverUrl = process.env.NEXT_PUBLIC_SERVER_URL || "http://157.173.204.144:5001/api";
 
@@ -517,12 +517,12 @@ export default function SandboxPage() {
           </div>
           {/* SIGNAL DIAGRAM AND CAPTION */}
           <div className="w-full lg:w-1/2 flex items-center justify-center">
-          <DiagramWithCaption
-            src= "/images/SandboxPicture1.png"
-            alt= "Color Code for Signal ranges"
-            containerClassName= "p-4"
-            wrapperClassName= "max-w-md mx-auto"
-          />
+            <DiagramWithCaption
+              src= "/images/SandboxPicture1.png"
+              alt= "Color Code for Signal ranges"
+              containerClassName= "p-4"
+              wrapperClassName= "max-w-md mx-auto"
+            />
           </div>
         </main>
       </div>

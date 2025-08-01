@@ -13,7 +13,7 @@ import {
   DialogFooter,
   DialogTitle,
 } from "@/components/ui/dialog";
-import MarketShareFormula from "@/components/MarketShareFormula";
+import MarketShareFormula from "@/app/components/MarketShareFormula";
 
 const markets = ["Market A", "Market B", "Market A and B"];
 

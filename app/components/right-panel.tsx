@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import React from "react";
-import DiagramWithCaption from "@/components/AdvisorySignalDiagram"; 
+import DiagramWithCaption from "@/app/components/AdvisorySignalDiagram"; 
 
 interface Signal {
   signal_type: string;
