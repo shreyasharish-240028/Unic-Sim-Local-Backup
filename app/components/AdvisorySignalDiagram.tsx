@@ -25,8 +25,9 @@ const DiagramWithCaption: React.FC<DiagramWithCaptionProps> = ({
           fill
           className="object-contain rounded-md shadow-md"
         />
-      </div>
-        <p className="mt-2 text-sm text-gray-600 text-center max-w-md">
+      </div >
+      <div className="mt-2 text-sm text-gray-600 text-center max-w-md space-y-2">
+        <p>
             The signals provided by advisory services are not perfect—they contain noise. This means the signal you receive won&rsquo;t always exactly match the true value of quality or price. However, the noise is limited and predictable. All signals have a standard deviation of 2, which reflects the typical size of the error. Here&rsquo;s what that means in practice:
         </p>
         <ul className="list-disc list-inside">
@@ -38,6 +39,7 @@ const DiagramWithCaption: React.FC<DiagramWithCaptionProps> = ({
             <li>60% chance within &plusmn;2.5 units</li>
             <li>70% chance it falls within &plusmn;3 units of the true value</li>
         </ul>
+      </div>
     </div>
   );
 };
