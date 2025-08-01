@@ -32,6 +32,8 @@ interface HistoryItem {
   timestamp: string;
   equity_percentage?: number;
   equity_tokens_earned?: number;
+  equity_tokens_received?: number;
+  equity_tokens_deducted?: number;
 }
 
 interface StatusResponse {
@@ -78,6 +80,7 @@ export default function ExperimentPage() {
   const [feedbackMessage, setFeedbackMessage] = useState<string | undefined>(undefined);
   const [status, setStatus] = useState<StatusResponse | null>(null);
   const [hasLaunched, setHasLaunched] = useState<boolean>(false);
+  const [launchOrSkipClicked, setLaunchOrSkipClicked] = useState<boolean>(false);
 
   const [hint, setHint] = useState<string | null>(null);
   const router = useRouter();
@@ -256,18 +259,10 @@ export default function ExperimentPage() {
     }
   };
 
-  const handleEquityPlanSubmit = async (percentage: number) => {
+  const handleEquityPlanSubmit = async (data: { tokensReceived: number; tokensDeducted: number }) => {
     try {
-      const response = await axios.post(
-        `${serverUrl}/experiment/equity-plan`,
-        {
-          percentage,
-        },
-        { withCredentials: true }
-      );
-
-      const data = response.data;
-      setHint(`Equity plan submitted: ${percentage}%. You earned ${data.tokens_earned} tokens. Total tokens available: ${data.total_tokens_available}`);
+      // The equity plan component already made the POST request, so we just need to update the UI
+      setHint(`Equity plan submitted: You received ${data.tokensReceived} tokens.`);
 
       // Refresh status to update token count
       const refreshed = await axios.get(`${serverUrl}/experiment/status?round=${status?.round || 1}`, {
@@ -277,7 +272,19 @@ export default function ExperimentPage() {
       setEquityPlanSubmitted(true);
     } catch (error: unknown) {
       console.error("Equity plan error:", error);
-      const errorMessage = error instanceof Error ? error.message : "Failed to submit equity plan.";
+      let errorMessage = "Failed to submit equity plan.";
+      
+      if (axios.isAxiosError(error) && error.response?.data?.error) {
+        const backendError = error.response.data.error;
+        if (backendError.includes("already submitted")) {
+          errorMessage = "You have already submitted an equity plan.";
+        } else {
+          errorMessage = backendError;
+        }
+      } else if (error instanceof Error) {
+        errorMessage = error.message;
+      }
+      
       setHint(errorMessage);
     }
   };
@@ -311,7 +318,7 @@ export default function ExperimentPage() {
         };
       }
 
-      await axios.post(
+      const response = await axios.post(
         `${serverUrl}/experiment/launch-product`,
         requestData,
         {
@@ -319,7 +326,12 @@ export default function ExperimentPage() {
         }
       );
 
-      setFeedbackMessage("Product launched successfully!");
+      // Check if there's a revenue message from the backend
+      if (response.data.message) {
+        setFeedbackMessage(response.data.message);
+      } else {
+        setFeedbackMessage("Product launched successfully!");
+      }
       setHasLaunched(true);
 
       const refreshed = await axios.get(`${serverUrl}/experiment/status?round=${status.round}`, {
@@ -342,7 +354,7 @@ export default function ExperimentPage() {
           } else {
             launchTypeMsg = 'Launching in a single market requires 4 tokens.';
           }
-          errorMessage = `Insufficient tokens. You need ${required} tokens but only have ${available} tokens remaining. ${launchTypeMsg}`;
+          errorMessage = `Insufficient tokens. You need ${required} tokens but only have ${available.toFixed(2)} tokens remaining. ${launchTypeMsg}`;
         } else if (backendError.includes("already launched")) {
           errorMessage = "You have already launched a product in this round.";
         } else if (backendError.includes("required fields")) {
@@ -358,29 +370,53 @@ export default function ExperimentPage() {
     }
   }
 
-  function onNextRound() {
+  async function onNextRound() {
     if (!status || status.round >= status.total_rounds) return;
-    setFeedbackMessage(undefined);
-    setHasLaunched(false);
-    setHint(null);
-    const newRound = status.round + 1;
-    setStatus({
-      ...status,
-      round: newRound,
-      signals: [],
-      launch: undefined,
-    });
-    setPrice("");
-    setQuality("");
-    setSelectedMarket("Market A");
-    setStage('signal-selection');
-    setSelectedSignals(Object.fromEntries(markets.map(m => [m, new Set()])));
-    setSignalSelectionComplete(false);
     
-    // Persist the new round and stage
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('experiment-current-round', newRound.toString());
-      localStorage.setItem('experiment-current-stage', 'signal-selection');
+    try {
+      // Call the advance-round endpoint to deduct 1 token
+      const response = await axios.post(
+        `${serverUrl}/experiment/advance-round`,
+        { current_round: status.round },
+        { withCredentials: true }
+      );
+
+      // Update the status with the new round and token count
+      const updatedStatus = {
+        ...status,
+        round: response.data.new_round,
+        tokens_remaining: response.data.tokens_remaining,
+        signals: [],
+        launch: undefined,
+      };
+      setStatus(updatedStatus);
+      
+      // Reset UI state
+      setFeedbackMessage(undefined);
+      setHasLaunched(false);
+      setLaunchOrSkipClicked(false);
+      setHint(null);
+      setPrice("");
+      setQuality("");
+      setSelectedMarket("Market A");
+      setStage('signal-selection');
+      setSelectedSignals(Object.fromEntries(markets.map(m => [m, new Set()])));
+      setSignalSelectionComplete(false);
+      
+      // Persist the new round and stage
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('experiment-current-round', response.data.new_round.toString());
+        localStorage.setItem('experiment-current-stage', 'signal-selection');
+      }
+    } catch (error: unknown) {
+      console.error("Error advancing to next round:", error);
+      let errorMessage = "Failed to advance to next round.";
+      
+      if (axios.isAxiosError(error) && error.response?.data?.error) {
+        errorMessage = error.response.data.error;
+      }
+      
+      setFeedbackMessage(errorMessage);
     }
   }
 
@@ -397,18 +433,26 @@ export default function ExperimentPage() {
       } else if (item.action_type === 'product_launch') {
         if (item.market === "Market A and B" && item.price_a !== undefined && item.quality_a !== undefined && item.price_b !== undefined && item.quality_b !== undefined) {
           // Dual market launch
-          return `Round ${item.round}: Launched in Market A (Price ${item.price_a}, Quality ${item.quality_a}) and Market B (Price ${item.price_b}, Quality ${item.quality_b}) → Profit: ${typeof item.profit === 'number' && !isNaN(item.profit) ? item.profit.toFixed(2) : 'N/A'} (${tokensSpentStr} tokens)`;
+          return `Round ${item.round}: Launched in Market A (Price ${item.price_a}, Quality ${item.quality_a}) and Market B (Price ${item.price_b}, Quality ${item.quality_b}) → Revenue: ${typeof item.revenue === 'number' && !isNaN(item.revenue) ? item.revenue.toFixed(2) : 'N/A'} (${tokensSpentStr} tokens)`;
         } else {
           // Single market launch
-          return `Round ${item.round}: Launched product in ${item.market} at Price ${item.price} and Quality ${item.quality} → Profit: ${typeof item.profit === 'number' && !isNaN(item.profit) ? item.profit.toFixed(2) : 'N/A'} (${tokensSpentStr} tokens)`;
+          return `Round ${item.round}: Launched product in ${item.market} at Price ${item.price} and Quality ${item.quality} → Revenue: ${typeof item.revenue === 'number' && !isNaN(item.revenue) ? item.revenue.toFixed(2) : 'N/A'} (${tokensSpentStr} tokens)`;
         }
       } else if (item.action_type === 'equity_plan') {
-        return `Round ${item.round}: Equity plan for ${item.equity_percentage}%, received ${item.equity_tokens_earned} tokens`;
+        const tokensEarned = (typeof item.equity_tokens_received === 'number' && !isNaN(item.equity_tokens_received)) 
+          ? item.equity_tokens_received.toFixed(0) 
+          : 'N/A';
+        const tokensDeducted = (typeof item.equity_tokens_deducted === 'number' && !isNaN(item.equity_tokens_deducted)) 
+          ? item.equity_tokens_deducted.toFixed(0) 
+          : '0';
+        return `Round ${item.round}: Equity plan - received ${tokensEarned} tokens, will deduct ${tokensDeducted} tokens at the end`;
       } else if (item.action_type === 'sub_purchase') {
         const planDetails = item.signal_type?.split('_') || [];
         const planName = planDetails[0] || 'Unknown';
         const tokens = planDetails[1] || '0';
         return `Round ${item.round}: Purchased ${planName} subscription plan, received ${tokens} subscription tokens`;
+      } else if (item.action_type === 'round_advancement') {
+        return `Round ${item.round}: Advanced to next round (${tokensSpentStr} token)`;
       }
       return `Round ${item.round}: ${item.action_type}`;
     });
@@ -451,6 +495,7 @@ export default function ExperimentPage() {
               subscriptionTokens={status.subscription_tokens}
               round={status.round}
               equityPlanSubmitted={equityPlanSubmitted}
+              endpoint="experiment"
             />
           </div>
         </main>
@@ -460,14 +505,15 @@ export default function ExperimentPage() {
 
   // Compute which markets have already been launched in any round
   let disabledMarkets: string[] = [];
+  let bothMarketsLaunched = false;
   if (status) {
-    // Find all product launches
     const launches = status.history.filter(h => h.action_type === 'product_launch');
     const launchedMarkets = new Set<string>();
     let launchedDual = false;
     for (const l of launches) {
       if (l.market === 'Market A and B') {
         launchedDual = true;
+        bothMarketsLaunched = true;
       } else if (l.market === 'Market A' || l.market === 'Market B') {
         launchedMarkets.add(l.market);
       }
@@ -477,8 +523,9 @@ export default function ExperimentPage() {
     } else {
       if (launchedMarkets.has('Market A')) disabledMarkets.push('Market A');
       if (launchedMarkets.has('Market B')) disabledMarkets.push('Market B');
-      // If either single market is launched, also disable dual
       if (disabledMarkets.includes('Market A') || disabledMarkets.includes('Market B')) disabledMarkets.push('Market A and B');
+      // Check if both individual markets have been launched
+      bothMarketsLaunched = launchedMarkets.has('Market A') && launchedMarkets.has('Market B');
     }
   }
 
@@ -499,10 +546,9 @@ export default function ExperimentPage() {
             tokensRemaining={status.tokens_remaining}
             disabled={stage !== 'product-launch'}
             disabledMarkets={disabledMarkets}
-            totalProfit={status.history.filter(h => h.action_type === 'product_launch' && typeof h.profit === 'number').reduce((sum, h) => sum + (h.profit || 0), 0)}
-            currentRound={status.round}
-            totalRounds={status.total_rounds}
+            totalRevenue={status.history.filter(h => h.action_type === 'product_launch' && typeof h.revenue === 'number').reduce((sum, h) => sum + (h.revenue || 0), 0)}
             actionsTaken={formatHistoryForDisplay(status.history)}
+            setLaunchOrSkipClicked={setLaunchOrSkipClicked}
           />
         </div>
         <div className="flex-1">
@@ -536,13 +582,14 @@ export default function ExperimentPage() {
                 signal_type: getDisplaySignalName(signal.signal_type)
               }));
             })()}
-            actionsTaken={formatHistoryForDisplay(status.history)}
             onNextRound={onNextRound}
-            canProceed={true}
+            canProceed={launchOrSkipClicked}
             hasLaunched={hasLaunched}
             disabled={stage !== 'product-launch'}
-            totalProfit={status.history.filter(h => h.action_type === 'product_launch' && typeof h.profit === 'number').reduce((sum, h) => sum + (h.profit || 0), 0)}
+            totalRevenue={status.history.filter(h => h.action_type === 'product_launch' && typeof h.revenue === 'number').reduce((sum, h) => sum + (h.revenue || 0), 0)}
             summaryRoute="/experiment-summary"
+            launchOrSkipClicked={launchOrSkipClicked}
+            bothMarketsLaunched={bothMarketsLaunched}
           />
         </div>
       </main>
