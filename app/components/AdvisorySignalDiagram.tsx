@@ -18,7 +18,7 @@ const DiagramWithCaption: React.FC<DiagramWithCaptionProps> = ({
 }) => {
   return (
     <div className={`flex flex-col items-center ${containerClassName}`}>
-      <div className={`relative w-full aspect-[3/2] ${wrapperClassName}`}>
+      <div className={`relative aspect-[3/2] ${wrapperClassName}`}>
         <Image
           src={src}
           alt={alt}
@@ -26,11 +26,11 @@ const DiagramWithCaption: React.FC<DiagramWithCaptionProps> = ({
           className="object-contain rounded-md shadow-md"
         />
       </div >
-      <div className="mt-2 text-sm text-gray-600 text-center max-w-md space-y-2">
+      <div className="mt-2 text-base text-gray-900 text-center max-w-md space-y-2">
         <p>
             The signals provided by advisory services are not perfect—they contain noise. This means the signal you receive won&rsquo;t always exactly match the true value of quality or price. However, the noise is limited and predictable. All signals have a standard deviation of 2, which reflects the typical size of the error. Here&rsquo;s what that means in practice:
         </p>
-        <ul className="list-disc list-inside text-left">
+        <ul className="list-disc list-outside pl-6 text-left">
             <li>There&rsquo;s about a 5% chance the signal falls within &plusmn;0.25 units of the true value</li>
             <li>10% chance it&rsquo;s within &plusmn;0.5 units</li>
             <li>19% chance within &plusmn;1 unit</li>

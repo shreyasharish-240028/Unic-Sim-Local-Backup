@@ -64,7 +64,7 @@ export default function SelectableTable() {
     return (
       <MusicInterlude
         audioSrc="/music/interlude.mp3"
-        onContinue={() => router.push('/crt')}
+        onContinue={() => router.push('/crt-intro')}
       />
     );
   }
@@ -73,7 +73,7 @@ export default function SelectableTable() {
     <RequireAuth>
       <div className="min-h-screen bg-white dark:bg-black text-black dark:text-white flex flex-col items-center pt-12 px-4">
         <div className="w-full max-w-xl flex flex-col items-center mb-8">
-          <h1 className="text-2xl font-bold mb-2 text-center">Risk Aversion Test</h1>
+          {/* <h1 className="text-2xl font-bold mb-2 text-center">Risk Aversion Test</h1> */}
           <p className="text-base text-center text-gray-700 dark:text-gray-300">The purpose of this test is to measure risk tolerance through binary lottery choices.</p>
         </div>
         <div className="flex justify-center w-full">

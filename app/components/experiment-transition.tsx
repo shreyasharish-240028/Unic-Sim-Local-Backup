@@ -46,7 +46,14 @@ export default function ExperimentTransition({ onBegin, audioSrc }: ExperimentTr
       <audio ref={audioRef} src={audioSrc} preload="auto" loop />
       <button
         onClick={handleBegin}
-        className="mt-4 bg-black text-white px-6 py-2 rounded-lg border border-transparent hover:border-black hover:border-1 hover:bg-white hover:text-black transition cursor-pointer"
+          className="mt-4 
+             bg-black text-white 
+             dark:bg-white dark:text-black 
+             px-6 py-2 rounded-lg 
+             border border-transparent 
+             hover:bg-white hover:text-black hover:border-black 
+             dark:hover:bg-black dark:hover:text-white dark:hover:border-white 
+             transition-colors duration-200 cursor-pointer"
       >
         Begin Experiment
       </button>

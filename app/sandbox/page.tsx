@@ -495,7 +495,7 @@ export default function SandboxPage() {
 
         {/* FLEX ADJUSTMENTS FOR DIAGRAM */}
 
-        <main className="flex flex-col lg:flex-row flex-1 p-4 lg:p-8 space-y-6 lg:space-y-0lg:space-x-6">
+        <main className="flex flex-col lg:flex-row flex-1 p-4 lg:p-8 space-y-6 lg:space-y-0 lg:space-x-2">
           <div className="w-full lg:w-1/2">
             <LeftPanel
               userId={status.user_id}
@@ -516,12 +516,12 @@ export default function SandboxPage() {
             />
           </div>
           {/* SIGNAL DIAGRAM AND CAPTION */}
-          <div className="w-full lg:w-1/2 flex items-center justify-center">
+          <div className="w-full lg:w-1/2 px-4">
             <DiagramWithCaption
               src= "/images/SandboxPicture1.png"
               alt= "Color Code for Signal ranges"
-              containerClassName= "p-4"
-              wrapperClassName= "max-w-md mx-auto"
+              containerClassName= "w-full"
+              wrapperClassName= "w-full"
             />
           </div>
         </main>

@@ -273,7 +273,7 @@ export default function CenterPanel({
                     disabled={!canLaunch}
                     onClick={handleLaunchClick}
                   >
-                    Launch Product
+                    Launch Product (costs {isDualMarket ? '8' : '4'} tokens)
                   </Button>
                 </DialogTrigger>
                 <DialogContent>
@@ -283,10 +283,17 @@ export default function CenterPanel({
                   <div className="mb-2 text-center text-base font-semibold text-blue-700 dark:text-blue-300">
                     Launch cost: {isDualMarket ? '8' : '4'} tokens
                   </div>
-                  <p className= "text-center">
-                    Reminder: Each product you launch will compete for market share. The farther your product is from the market’s ideal point, the fewer customers you’ll attract. Your total profit depends on your market share, minus launch and advisory costs. The more closely your chosen price and quality match what the market wants, the more customers you get. This is implemented using the following formula:
-                  </p>
+                  {/* LAUNCH POP UP CHANGES */}
+                  <ul className= "list-disc list-inside text-gray-900 dark:text-gray-100 space-y-2 text-sm">
+                    <li><span className="font-semibold">Cost:</span> Launching this product will deduct {isDualMarket ? '8' : '4'} tokens from your balance.</li>
+                    <li><span className="font-semibold">Competition:</span> Each product you launch will compete with others for customers.</li>
+                    <li><span className="font-semibold">Market Fit:</span> The closer your chosen price and quality are to the market&rsquo;s ideal values, the more customers you&rsquo;ll attract and higher your profit.</li>
+                    <li><span className="font-semibold">Revenue Calculation:</span></li>
+                  </ul>
                   <MarketShareFormula />
+                  <ul className= "list-disc list-inside text-black-900 dark:text-white-800 space-y-2 text-sm">
+                    <li><span className="font-semibold">Reminder:</span> if your product is far from the ideal price or quality, you will attract fewer customers and earn less profit.</li>
+                  </ul>
                   <p className="mb-4">
                     Are you sure you want to launch your product with the following configuration? This action cannot be undone this round.
                   </p>
@@ -298,7 +305,7 @@ export default function CenterPanel({
                       Cancel
                     </Button>
                     <Button variant="destructive" onClick={handleConfirmLaunch} disabled={disabled}>
-                      Confirm Launch
+                      Confirm Launch (costs {isDualMarket ? '8' : '4'} tokens)
                     </Button>
                   </DialogFooter>
                 </DialogContent>

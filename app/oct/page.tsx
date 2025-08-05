@@ -161,7 +161,7 @@ function OCTContent() {
   return (
     <div className="min-h-screen bg-white dark:bg-black text-black dark:text-white flex flex-col items-center pt-12 px-4">
       <div className="w-full max-w-xl flex flex-col items-center mb-8">
-        <h1 className="text-2xl font-bold mb-2 text-center">Overconfidence Calibration Task</h1>
+        {/* <h1 className="text-2xl font-bold mb-2 text-center">Overconfidence Calibration Task</h1> */}
         <p className="text-base text-center text-gray-700 dark:text-gray-300">Provide a range that you are 90% confident includes the true answer.</p>
       </div>
       <div className="w-full max-w-xl space-y-6 border border-gray-300 dark:border-gray-700 rounded-2xl p-6 bg-white dark:bg-neutral-900 shadow-xl">

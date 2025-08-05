@@ -66,7 +66,7 @@ export default function SurveyPage() {
         },
       });
       setSubmitted(true);
-      router.push('/risk-aversion');
+      router.push('/risk-aversion-intro');
     } catch {
       setSubmitted(false);
       alert('Failed to submit survey. Please try again.');
