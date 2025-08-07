@@ -18,6 +18,7 @@ export function SiteHeader() {
   // To render theme based content
   useEffect(() => {
     setMounted(true)
+    setTheme("light") //FIXED LIGHT MODE REMOVE FOR DARK MODE
   }, [])
 
   return (
@@ -31,7 +32,8 @@ export function SiteHeader() {
             </NavigationMenuList>
             </NavigationMenu>     
 
-            {mounted && (
+{/* DARK MODE TOGGLE */}
+            {/* {mounted && (
                 <Button
                 variant="ghost"
                 size="icon"
@@ -44,7 +46,7 @@ export function SiteHeader() {
                     <Moon className="h-5 w-5" />
                 )}
                 </Button>
-            )}
+            )} */}
             </div>
     </header>
 

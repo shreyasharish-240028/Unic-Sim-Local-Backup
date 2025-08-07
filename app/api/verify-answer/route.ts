@@ -9,8 +9,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid question ID" }, { status: 400 });
   }
   
-  const correctAnswer = questionBank[questionId as QuestionId].correctAnswer;
-  const isCorrect = correctAnswer === answer;
+  const question = questionBank[questionId as QuestionId];
+  const correctOption = question.options.find(opt => opt.value === question.correctAnswer);
+  
+  // const correctAnswer = questionBank[questionId as QuestionId].correctAnswer;
+  const isCorrect = correctOption?.label === answer;
   
   return NextResponse.json({ correct: isCorrect });
 }

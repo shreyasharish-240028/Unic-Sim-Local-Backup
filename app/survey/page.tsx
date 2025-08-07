@@ -119,34 +119,38 @@ export default function SurveyPage() {
     <RequireAuth>
       <div className="p-4 max-w-xl mx-auto">
         <h2 className="text-2xl font-semibold mb-6 text-center mb-12">Survey</h2>
+        
+        {/*SKIP BUTTON REMOVE BEFORE FINAL DEPLOY*/}
+        <div className="w-full mb-6">
+          <button 
+          onClick= {() => router.push("/experiment")}
+          className = "bg-teal-500 hover:bg-teal-900 dark:bg-slate-200 hover:bg-slate-700 text-white dark:text-black font-semibold px-4 py-2 rounded shadow-md transition-colors"
+          >
+            Skip to Experiment
+          </button>
+        </div>
         <form onSubmit={handleSubmit} className="space-y-6">
-          {renderSelect('Age', form.age, (val) => setForm({ ...form, age: val }), ['18-24', '25-34', '35-44', '45-54', '55-64', '65-100'], 'Select age range')}
 
-          {renderRadioGroup('Gender', 'gender', ['Male', 'Female', 'Non-binary'])}
 
-          
-          <div className="w-full max-w-xl">
-            <CountrySelect
-              value={form.country}
-              onChange={(val) => setForm({ ...form, country: val })}
-            />
+          <div className= "bg-blue-50 p-6 rounded-lg shadow-sm space-y-6">
+            {renderSelect('Age', form.age, (val) => setForm({ ...form, age: val }), ['18-24', '25-34', '35-44', '45-54', '55-64', '65-100'], 'Select age range')}
+            {renderRadioGroup('Gender', 'gender', ['Male', 'Female', 'Non-binary'])}
+            
+            <div className="w-full max-w-xl">
+              <CountrySelect
+                value={form.country}
+                onChange={(val) => setForm({ ...form, country: val })}
+              />
+            </div>
+            {renderSelect('Highest Completed Education Level', form.education_level, (val) => setForm({ ...form, education_level: val }), ['High School', 'Associate Degree', "Bachelor's Degree", "Master's Degree", 'Doctorate', 'Other'], 'Select education level')}
+            {renderSelect('Which field best describes your current or most recent area of study/work?', form.experience_field, (val) => setForm({ ...form, experience_field: val }), ['Business or Management', 'Engineering or Technology', 'Computer Science or Data Science', 'Social Science', 'Natural Science', 'Arts or Humanities', 'Other'], 'Select field of experience')}
+            {renderRadioGroup('Are you a STEM student (Science, Technology, Engineering, or Mathematics)?', 'STEM', ['Yes', 'No'])}
+            {renderRadioGroup('Have you taken any formal courses related to entrepreneurship, innovation,or business strategy?', 'taken_ENTP_course', ['Yes', 'No'])}
+            {renderRadioGroup('Have you participated in any business incubator, accelerator, or startup competition?', 'participated_competition', ['Yes', 'No'])}
+            {renderRadioGroup('Have you ever started or managed a business (including side-projects or startups)?', 'started_managed_business', ['Yes', 'No'])}
+            {renderRadioGroup('How comfortable are you making decisions when the outcome is uncertain?', 'decision_comfort_under_uncertainty', ['Very Comfortable', 'Somewhat Comfortable', 'Neutral', 'Somewhat Uncomfortable', 'Very Uncomfortable'])}
+            {renderRadioGroup('Have you ever sought expert advice or mentorship before making a business related decision?', 'sought_expert_business_advice', ['Yes', 'No'])}
           </div>
-
-          {renderSelect('Highest Completed Education Level', form.education_level, (val) => setForm({ ...form, education_level: val }), ['High School', 'Associate Degree', "Bachelor's Degree", "Master's Degree", 'Doctorate', 'Other'], 'Select education level')}
-
-          {renderSelect('Which field best describes your current or most recent area of study/work?', form.experience_field, (val) => setForm({ ...form, experience_field: val }), ['Business or Management', 'Engineering or Technology', 'Computer Science or Data Science', 'Social Science', 'Natural Science', 'Arts or Humanities', 'Other'], 'Select field of experience')}
-
-          {renderRadioGroup('Are you a STEM student (Science, Technology, Engineering, or Mathematics)?', 'STEM', ['Yes', 'No'])}
-
-          {renderRadioGroup('Have you taken any formal courses related to entrepreneurship, innovation,or business strategy?', 'taken_ENTP_course', ['Yes', 'No'])}
-
-          {renderRadioGroup('Have you participated in any business incubator, accelerator, or startup competition?', 'participated_competition', ['Yes', 'No'])}
-
-          {renderRadioGroup('Have you ever started or managed a business (including side-projects or startups)?', 'started_managed_business', ['Yes', 'No'])}
-
-          {renderRadioGroup('How comfortable are you making decisions when the outcome is uncertain?', 'decision_comfort_under_uncertainty', ['Very Comfortable', 'Somewhat Comfortable', 'Neutral', 'Somewhat Uncomfortable', 'Very Uncomfortable'])}
-
-          {renderRadioGroup('Have you ever sought expert advice or mentorship before making a business related decision?', 'sought_expert_business_advice', ['Yes', 'No'])}
 
           <div>
             <Button type="submit" className="w-full">

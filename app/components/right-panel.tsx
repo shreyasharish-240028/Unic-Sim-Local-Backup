@@ -122,7 +122,7 @@ export default function RightPanel({
           </Button>
         ) : (
           <Button
-            className="bg-black hover:bg-gray-700 text-white px-6 py-3 font-semibold shadow-lg transition-colors duration-200 disabled:opacity-50"
+            className="w-full bg-black hover:bg-gray-700 text-white px-6 py-3 font-semibold shadow-lg transition-colors duration-200 disabled:opacity-50"
             disabled={!canProceed || disabled || !launchOrSkipClicked || isNextRoundLoading || tokensRemaining <= 0}
             onClick={async () => {
               setIsNextRoundLoading(true);

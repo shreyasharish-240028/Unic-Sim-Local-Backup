@@ -60,6 +60,20 @@ export default function CenterPanel({
   const [showFullHistory, setShowFullHistory] = useState(false);
   const [skipLaunchClicked, setSkipLaunchClicked] = useState(false);
   const isDualMarket = selectedMarket === "Market A and B";
+
+  const [launchAction, setLaunchAction] = useState<"launched" | "skipped" | null>(null);
+
+  const handleLaunchClick = () => {
+    setLaunchAction("launched");
+    setShowConfirm(true);
+  };
+  const handleSkipLaunch = () => {
+    setLaunchAction("skipped");
+    setSkipLaunchClicked(true);
+    if (setLaunchOrSkipClicked) {
+      setLaunchOrSkipClicked(true);
+    }
+  };
   
   // Use dual market values when dual market is selected, otherwise use single values
   const currentPrice = isDualMarket ? priceA : price;
@@ -74,16 +88,16 @@ export default function CenterPanel({
 
   const canLaunch = validPrice && validQuality && validPriceB && validQualityB && !hasLaunched && hasEnoughTokens && !disabled && !skipLaunchClicked;
 
-  const handleLaunchClick = () => {
-    setShowConfirm(true);
-  };
+  // const handleLaunchClick = () => {
+  //   setShowConfirm(true);
+  // };
 
-  const handleSkipLaunch = () => {
-    setSkipLaunchClicked(true);
-    if (setLaunchOrSkipClicked) {
-      setLaunchOrSkipClicked(true);
-    }
-  };
+  // const handleSkipLaunch = () => {
+  //   setSkipLaunchClicked(true);
+  //   if (setLaunchOrSkipClicked) {
+  //     setLaunchOrSkipClicked(true);
+  //   }
+  // };
 
   const handleConfirmLaunch = async () => {
     if (isDualMarket) {
@@ -269,7 +283,11 @@ export default function CenterPanel({
               <Dialog open={showConfirm} onOpenChange={setShowConfirm}>
                 <DialogTrigger asChild>
                   <Button
-                    className="w-full mt-4 bg-black text-white hover:bg-gray-700 dark:bg-white dark:text-black dark:hover:bg-gray-200"
+                    className={`w-full mt-4 text-white transition-colors ${
+                      launchAction === "launched"
+                        ? "bg-green-700 hover:bg-green-800"
+                        : "bg-black hover:bg-gray-700"
+                    }`}
                     disabled={!canLaunch}
                     onClick={handleLaunchClick}
                   >
@@ -315,7 +333,11 @@ export default function CenterPanel({
           
           {/* Skip Launch Button */}
           <Button
-            className="w-full mt-2 bg-gray-700 text-white hover:bg-gray-600 dark:bg-gray-600 dark:hover:bg-gray-700"
+            className={`w-full mt-4 text-white transition-colors ${
+              launchAction === "skipped"
+                ? "bg-sky-700 hover:bg-sky-800"
+                : "bg-black hover:bg-gray-700"
+            }`}
             disabled={disabled}
             onClick={handleSkipLaunch}
           >

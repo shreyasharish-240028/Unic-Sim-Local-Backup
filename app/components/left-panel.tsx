@@ -41,6 +41,19 @@ export default function LeftPanel({
   equityPlanSubmitted = false,
   endpoint = 'sandbox' // Default to sandbox
 }: LeftPanelProps) {
+
+  const [selectedAction, setSelectedAction] = useState<"purchased" | "skipped" | null>(null);
+
+  const handleConfirmSignals = () => {
+    setSelectedAction("purchased");
+    onConfirmSignals();
+  };
+
+  const handleSkipSignals = () => {
+    setSelectedAction("skipped");
+    onSkipSignals();
+  };
+
   const isEvenUserId = userId % 2 === 0;
   const [selectionOrder, setSelectionOrder] = useState<string[]>([]);
 
@@ -162,13 +175,25 @@ export default function LeftPanel({
 
         <div className="flex flex-col space-y-2 mt-8">
           <Button 
-            onClick={onConfirmSignals} 
+            onClick={handleConfirmSignals} 
             disabled={disabled || totalCost > totalAvailableTokens} 
-            className="w-full bg-black text-white hover:bg-green-700"
+            className={`w-full font-semibold text-white transition-colors ${
+              selectedAction === "purchased"
+                ? "bg-blue-700 hover:bg-blue-800"
+                : "bg-black hover:bg-gray-700"
+            }`}
           >
             {totalCost > 0 ? `Purchase Signals ($${totalCost.toFixed(2)})` : 'Purchase Signals'}
           </Button>
-          <Button onClick={onSkipSignals} disabled={disabled} className="w-full bg-gray-400 text-white hover:bg-gray-500">
+
+          <Button
+            onClick={handleSkipSignals}
+            disabled={disabled}
+            className={`w-full font-semibold text-white transition-colors ${
+              selectedAction === "skipped"
+                ? "bg-blue-700 hover:bg-blue-800"
+                : "bg-black hover:bg-gray-700"
+            }`}>
             Skip (No Signal)
           </Button>
         </div>

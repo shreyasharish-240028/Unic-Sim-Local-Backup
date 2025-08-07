@@ -79,10 +79,10 @@ export const questionBank = {
     "vid8-q1": {
     question: "Question 8?",
     options: [
-      { value: "a", label: "wrong" },
-      { value: "b", label: "right" },
-      { value: "c", label: "wrong" },
-      { value: "d", label: "wrong" },
+      { value: "a", label: "A" },
+      { value: "b", label: "B" },
+      { value: "c", label: "C" },
+      { value: "d", label: "D" },
     ],
     correctAnswer: "b",
     }

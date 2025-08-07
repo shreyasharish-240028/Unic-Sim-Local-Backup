@@ -178,10 +178,10 @@ export default function VidQuiz(){
                                     <input
                                         type = "radio"
                                         name = "question"
-                                        value = {value}
+                                        value = {label} //SUBMIT LABEL FOR MCQ SHUFFLE//
                                         onChange={(e) => setSelectedAnswer(e.target.value)}
                                         className = "mr-2"
-                                        checked ={selectedAnswer === value}
+                                        checked ={selectedAnswer === label}
                                     />
                                     {label}
                                 </label>))
