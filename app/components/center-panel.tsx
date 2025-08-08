@@ -110,16 +110,16 @@ export default function CenterPanel({
 
   const canLaunch = validPrice && validQuality && validPriceB && validQualityB && !hasLaunched && hasEnoughTokens && !disabled && !skipLaunchClicked;
 
-  // const handleLaunchClick = () => {
-  //   setShowConfirm(true);
-  // };
+  const handleLaunchClick = () => {
+    setShowConfirm(true);
+  };
 
-  // const handleSkipLaunch = () => {
-  //   setSkipLaunchClicked(true);
-  //   if (setLaunchOrSkipClicked) {
-  //     setLaunchOrSkipClicked(true);
-  //   }
-  // };
+  const handleSkipLaunch = () => {
+    setSkipLaunchClicked(true);
+    if (setLaunchOrSkipClicked) {
+      setLaunchOrSkipClicked(true);
+    }
+  };
 
   const handleConfirmLaunch = async () => {
     // Store the current total revenue before launch
@@ -341,11 +341,7 @@ export default function CenterPanel({
               <Dialog open={showConfirm} onOpenChange={setShowConfirm}>
                 <DialogTrigger asChild>
                   <Button
-                    className={`w-full mt-4 text-white transition-colors ${
-                      launchAction === "launched"
-                        ? "bg-green-700 hover:bg-green-800"
-                        : "bg-black hover:bg-gray-700"
-                    }`}
+                    className="w-full mt-4 text-white transition-colors bg-black hover:bg-gray-700"
                     disabled={!canLaunch}
                     onClick={handleLaunchClick}
                   >
