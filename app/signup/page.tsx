@@ -9,6 +9,7 @@ export default function Signup() {
   const router = useRouter();
   const [form, setForm] = useState({ username: '', email: '', password: '' });
   const [message, setMessage] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
   const serverUrl = process.env.NEXT_PUBLIC_SERVER_URL || 'http://157.173.204.144:5001/api';
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -17,6 +18,7 @@ export default function Signup() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setIsLoading(true);
     console.log("Signup request to:", `${serverUrl}/signup`);
     try {
       const res = await axios.post(`${serverUrl}/signup`, form, {withCredentials: true,});
@@ -25,6 +27,8 @@ export default function Signup() {
     } catch (error: unknown) {
       console.error('Signup error:', error);
       setMessage('Signup failed. Please try again.');
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -35,6 +39,7 @@ export default function Signup() {
         onChange={handleChange}
         onSubmit={handleSubmit}
         message={message}
+        isLoading={isLoading}
       />
     </div>
   );
