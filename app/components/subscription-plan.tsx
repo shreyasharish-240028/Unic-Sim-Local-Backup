@@ -29,11 +29,16 @@ interface SubscriptionPlanProps {
   currentRound?: number; 
 }
 
+interface HistoryEntry {
+  action_type: string;
+  round: number;
+  signal_type?: string;
+}
+
 export default function SubscriptionPlan({ onBuy, endpoint = 'sandbox', currentRound = 1 }: SubscriptionPlanProps) {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
-  const [userPlan, setUserPlan] = useState<number | null>(null); // Track which plan user has purchased
   const [hasPurchasedThisRound, setHasPurchasedThisRound] = useState(false); 
   const [purchasedPlanThisRound, setPurchasedPlanThisRound] = useState<number | null>(null);
 
@@ -50,25 +55,19 @@ export default function SubscriptionPlan({ onBuy, endpoint = 'sandbox', currentR
         const subscriptionTokens = response.data.subscription_tokens;
         if (subscriptionTokens > 0) {
           // Determine which plan they have based on subscription tokens
-          if (subscriptionTokens >= 6) {
-            setUserPlan(6); 
-          } else if (subscriptionTokens >= 4) {
-            setUserPlan(4); 
-          } else if (subscriptionTokens >= 2) {
-            setUserPlan(2); 
-          }
+          // Note: We're not setting userPlan anymore since it's unused
         }
 
         // Check if user has already purchased a subscription this round
         const history = response.data.history || [];
-        const subscriptionPurchaseThisRound = history.find((entry: any) => 
+        const subscriptionPurchaseThisRound = history.find((entry: HistoryEntry) => 
           entry.action_type === 'sub_purchase' && entry.round === currentRound
         );
         
         if (subscriptionPurchaseThisRound) {
           setHasPurchasedThisRound(true);
           const signalType = subscriptionPurchaseThisRound.signal_type;
-          const tokens = parseInt(signalType.split('_')[1]);
+          const tokens = parseInt(signalType?.split('_')[1] || '0');
           setPurchasedPlanThisRound(tokens);
         } else {
           setHasPurchasedThisRound(false);
@@ -96,7 +95,6 @@ export default function SubscriptionPlan({ onBuy, endpoint = 'sandbox', currentR
       const data = response.data;
 
       setMessage(`Successfully bought ${tokens} subscription tokens. Total: ${data.total_subscription_tokens}`);
-      setUserPlan(tokens); // Update the user's plan
       setHasPurchasedThisRound(true); // Mark as purchased this round
       setPurchasedPlanThisRound(tokens); // Track which plan was purchased
       if (onBuy) {

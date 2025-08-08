@@ -55,12 +55,6 @@ interface StatusResponse {
 }
 
 
-interface Signal {
-  signal_type: string;
-  market: string;
-  signal_value: number;
-}
-
 interface SignalHistoryItem {
   round: number;
   market: string;

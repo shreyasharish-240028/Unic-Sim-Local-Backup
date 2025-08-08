@@ -106,7 +106,7 @@ export default function CenterPanel({
   const validPriceB = isDualMarket ? (typeof priceB === "number" && priceB > 0) : true;
   const validQualityB = isDualMarket ? (typeof qualityB === "number" && qualityB > 0) : true;
   
-  const hasEnoughTokens = tokensRemaining >= 2;
+  const hasEnoughTokens = tokensRemaining >= 4;
 
   const canLaunch = validPrice && validQuality && validPriceB && validQualityB && !hasLaunched && hasEnoughTokens && !disabled && !skipLaunchClicked;
 

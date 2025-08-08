@@ -38,7 +38,7 @@ export default function ExperimentIntroPage() {
 
 
             <p className="text-lg font-medium text-gray-800 dark:text-gray-200">
-              When you're ready, click <strong>Start</strong> to begin leading your virtual startup to success.
+              When you&apos;re ready, click <strong>Start</strong> to begin leading your virtual startup to success.
             </p>
           </div>
 
