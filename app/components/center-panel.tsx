@@ -30,9 +30,10 @@ interface CenterPanelProps {
   tokensRemaining: number;
   actionsTaken: string[];
   disabled?: boolean;
-  disabledMarkets?: string[];
   totalRevenue: number;
   setLaunchOrSkipClicked?: (val: boolean) => void;
+  currentRound?: number;
+  onLaunchWithResponse?: (market: string, price: number, quality: number, priceA?: number, qualityA?: number, priceB?: number, qualityB?: number) => Promise<{ revenue: number; market_a_revenue?: number; market_b_revenue?: number }>;
 }
 
 export default function CenterPanel({
@@ -48,11 +49,16 @@ export default function CenterPanel({
   tokensRemaining,
   actionsTaken = [],
   disabled = false,
-  disabledMarkets = [],
   totalRevenue,
   setLaunchOrSkipClicked,
+  currentRound,
+  onLaunchWithResponse,
 }: CenterPanelProps) {
   const [showConfirm, setShowConfirm] = useState(false);
+  const [showLaunchSuccess, setShowLaunchSuccess] = useState(false);
+  const [launchRevenue, setLaunchRevenue] = useState<number>(0);
+  const [marketARevenue, setMarketARevenue] = useState<number>(0);
+  const [marketBRevenue, setMarketBRevenue] = useState<number>(0);
   const [priceA, setPriceA] = useState<number | "">("");
   const [qualityA, setQualityA] = useState<number | "">("");
   const [priceB, setPriceB] = useState<number | "">("");
@@ -60,21 +66,37 @@ export default function CenterPanel({
   const [showFullHistory, setShowFullHistory] = useState(false);
   const [skipLaunchClicked, setSkipLaunchClicked] = useState(false);
   const isDualMarket = selectedMarket === "Market A and B";
-
-  const [launchAction, setLaunchAction] = useState<"launched" | "skipped" | null>(null);
-
-  const handleLaunchClick = () => {
-    setLaunchAction("launched");
-    setShowConfirm(true);
-  };
-  const handleSkipLaunch = () => {
-    setLaunchAction("skipped");
-    setSkipLaunchClicked(true);
-    if (setLaunchOrSkipClicked) {
-      setLaunchOrSkipClicked(true);
-    }
-  };
   
+  // Filter actions by current round
+  const filteredActions = currentRound && !showFullHistory 
+    ? actionsTaken.filter(action => {
+        
+        const roundMatch = action.match(/Round (\d+):/);
+        if (roundMatch) {
+          const actionRound = parseInt(roundMatch[1]);
+          return actionRound === currentRound;
+        }
+        return true; 
+      })
+    : actionsTaken;
+
+  // Check if a product has been launched in the current round 
+  const currentRoundActions = currentRound 
+    ? actionsTaken.filter(action => {
+        
+        const roundMatch = action.match(/Round (\d+):/);
+        if (roundMatch) {
+          const actionRound = parseInt(roundMatch[1]);
+          return actionRound === currentRound;
+        }
+        return false;
+      })
+    : [];
+
+  const hasLaunchedInCurrentRound = currentRound && currentRoundActions.some(action => 
+    action.includes('Launched product') || action.includes('Launched in Market')
+  );
+
   // Use dual market values when dual market is selected, otherwise use single values
   const currentPrice = isDualMarket ? priceA : price;
   const currentQuality = isDualMarket ? qualityA : quality;
@@ -100,13 +122,39 @@ export default function CenterPanel({
   // };
 
   const handleConfirmLaunch = async () => {
-    if (isDualMarket) {
-      // Launch for both markets
-      await onLaunch("Market A and B", 0, 0, Number(priceA), Number(qualityA), Number(priceB), Number(qualityB));
+    // Store the current total revenue before launch
+    const revenueBeforeLaunch = totalRevenue;
+    
+    let revenueEarned = 0;
+    let marketARev = 0;
+    let marketBRev = 0;
+    
+    if (onLaunchWithResponse) {
+      const response = await onLaunchWithResponse(selectedMarket, Number(currentPrice), Number(currentQuality), Number(priceA), Number(qualityA), Number(priceB), Number(qualityB));
+      revenueEarned = response.revenue;
+      
+      
+      if (isDualMarket && response.market_a_revenue !== undefined && response.market_b_revenue !== undefined) {
+        marketARev = response.market_a_revenue;
+        marketBRev = response.market_b_revenue;
+      }
     } else {
-      await onLaunch(selectedMarket, Number(currentPrice), Number(currentQuality));
+      if (isDualMarket) {
+        // Launch for both markets
+        await onLaunch("Market A and B", 0, 0, Number(priceA), Number(qualityA), Number(priceB), Number(qualityB));
+      } else {
+        await onLaunch(selectedMarket, Number(currentPrice), Number(currentQuality));
+      }
+      // Calculate the revenue earned from this launch
+      revenueEarned = totalRevenue - revenueBeforeLaunch;
     }
+    
+    setLaunchRevenue(revenueEarned);
+    setMarketARevenue(marketARev);
+    setMarketBRevenue(marketBRev);
+    
     setShowConfirm(false);
+    setShowLaunchSuccess(true);
     if (setLaunchOrSkipClicked) {
       setLaunchOrSkipClicked(true);
     }
@@ -120,8 +168,8 @@ export default function CenterPanel({
     }
   };
 
-  // Only show available markets
-  const availableMarkets = markets.filter(market => !disabledMarkets.includes(market));
+  // All markets are available
+  const availableMarkets = markets;
 
   return (
     <div className="relative p-6 bg-white space-y-6 w-full max-w-2xl rounded-lg dark:bg-gray-900">
@@ -142,31 +190,41 @@ export default function CenterPanel({
         <>
           <h2 className="text-2xl font-bold text-center text-gray-800 dark:text-white">Product Configuration</h2>
 
-          {/* Market Selection */}
-          <div>
-            <label className="block font-medium mb-2">Choose Market</label>
-            <RadioGroup
-              value={selectedMarket}
-              onValueChange={setSelectedMarket}
-              disabled={disabled}
-              className="space-y-2"
-            >
-              {availableMarkets.map((market) => {
-                const isDisabled = disabled || false;
-                return (
-                  <div key={market} className="flex items-center space-x-2">
-                    <RadioGroupItem value={market} id={market} disabled={isDisabled} />
-                    <Label htmlFor={market} className="text-sm font-normal">
-                      {market}
-                    </Label>
-                  </div>
-                );
-              })}
-            </RadioGroup>
-          </div>
+          {/* Market Selection - Hide if product launched in current round */}
+          {!hasLaunchedInCurrentRound && (
+            <div>
+              <label className="block font-medium mb-2">Choose Market</label>
+              <RadioGroup
+                value={selectedMarket}
+                onValueChange={setSelectedMarket}
+                disabled={disabled}
+                className="space-y-2"
+              >
+                {availableMarkets.map((market) => {
+                  const isDisabled = disabled || false;
+                  return (
+                    <div key={market} className="flex items-center space-x-2">
+                      <RadioGroupItem value={market} id={market} disabled={isDisabled} />
+                      <Label htmlFor={market} className="text-sm font-normal">
+                        {market}
+                      </Label>
+                    </div>
+                  );
+                })}
+              </RadioGroup>
+            </div>
+          )}
 
-          {/* Only show the form if a market is selected and not disabled */}
-          {selectedMarket && !disabledMarkets.includes(selectedMarket) ? (
+          {hasLaunchedInCurrentRound && (
+            <div className="text-center p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
+              <p className="text-blue-700 dark:text-blue-300 font-medium">
+                Product already launched in this round. You can launch again in the next round.
+              </p>
+            </div>
+          )}
+
+          {/* Only show the form if a market is selected, not disabled, and no product launched in current round */}
+          {selectedMarket && !hasLaunchedInCurrentRound ? (
             <>
               {/* Single Market Inputs */}
               {!isDualMarket && (
@@ -296,22 +354,30 @@ export default function CenterPanel({
                 </DialogTrigger>
                 <DialogContent>
                   <DialogHeader>
-                    <DialogTitle>Confirm Launch</DialogTitle>
+                    <DialogTitle className= "text-center">Confirm Launch</DialogTitle>
                   </DialogHeader>
-                  <div className="mb-2 text-center text-base font-semibold text-blue-700 dark:text-blue-300">
-                    Launch cost: {isDualMarket ? '8' : '4'} tokens
-                  </div>
-                  {/* LAUNCH POP UP CHANGES */}
-                  <ul className= "list-disc list-inside text-gray-900 dark:text-gray-100 space-y-2 text-sm">
-                    <li><span className="font-semibold">Cost:</span> Launching this product will deduct {isDualMarket ? '8' : '4'} tokens from your balance.</li>
-                    <li><span className="font-semibold">Competition:</span> Each product you launch will compete with others for customers.</li>
-                    <li><span className="font-semibold">Market Fit:</span> The closer your chosen price and quality are to the market&rsquo;s ideal values, the more customers you&rsquo;ll attract and higher your profit.</li>
-                    <li><span className="font-semibold">Revenue Calculation:</span></li>
-                  </ul>
+                 {/* LAUNCH POP UP CHANGES */}
+                 <ul className="list-disc list-outside pl-[0.75rem] text-gray-700 space-y-1">
+                  <li className="pl-[0.75rem] text-indent-[-0.75rem]">
+                    <span className="font-semibold">Cost:</span> Launching this product will deduct {isDualMarket ? '8' : '4'} tokens from your balance.
+                  </li>
+                  <li className="pl-[0.75rem] text-indent-[-0.75rem]">
+                    <span className="font-semibold">Competition:</span> Each product you launch will compete with others for customers.
+                  </li>
+                  <li className="pl-[0.75rem] text-indent-[-0.75rem]">
+                    <span className="font-semibold">Market Fit:</span> The closer your chosen price and quality are to the market’s ideal values, the more customers you’ll attract and higher your profit.
+                  </li>
+                  <li className="pl-[0.75rem] text-indent-[-0.75rem]">
+                    <span className="font-semibold">Revenue Calculation:</span>
+                  </li>
+                </ul>
+
+
                   <MarketShareFormula />
-                  <ul className= "list-disc list-inside text-black-900 dark:text-white-800 space-y-2 text-sm">
+                  <ul className= "text-indent-[-0.75rem]">
                     <li><span className="font-semibold">Reminder:</span> if your product is far from the ideal price or quality, you will attract fewer customers and earn less profit.</li>
                   </ul>
+
                   <p className="mb-4">
                     Are you sure you want to launch your product with the following configuration? This action cannot be undone this round.
                   </p>
@@ -323,7 +389,7 @@ export default function CenterPanel({
                       Cancel
                     </Button>
                     <Button variant="destructive" onClick={handleConfirmLaunch} disabled={disabled}>
-                      Confirm Launch (costs {isDualMarket ? '8' : '4'} tokens)
+                      Confirm Launch ({isDualMarket ? '8' : '4'} tokens)
                     </Button>
                   </DialogFooter>
                 </DialogContent>
@@ -331,26 +397,24 @@ export default function CenterPanel({
             </>
           ) : null}
           
-          {/* Skip Launch Button */}
-          <Button
-            className={`w-full mt-4 text-white transition-colors ${
-              launchAction === "skipped"
-                ? "bg-sky-700 hover:bg-sky-800"
-                : "bg-black hover:bg-gray-700"
-            }`}
-            disabled={disabled}
-            onClick={handleSkipLaunch}
-          >
-            Skip Launch
-          </Button>
-
-          {/* Error message */}
-          {!hasEnoughTokens && !hasLaunched && (
-            <div className="mt-2 text-center text-sm text-red-600 dark:text-red-500">
-              You need at least 2 tokens to launch a product. You have {tokensRemaining.toFixed(2)} tokens remaining.
-            </div>
+          {/* Skip Launch Button - Hide if product launched in current round */}
+          {!hasLaunchedInCurrentRound && (
+            <Button
+              className="w-full mt-2 bg-gray-700 text-white hover:bg-gray-600 dark:bg-gray-600 dark:hover:bg-gray-700"
+              disabled={disabled}
+              onClick={handleSkipLaunch}
+            >
+              Skip Launch
+            </Button>
           )}
         </>
+      )}
+
+      {/* Error message */}
+      {!hasEnoughTokens && !hasLaunched && (
+        <div className="mt-4 mb-4 text-center text-sm text-red-600 dark:text-red-500">
+          You need at least 4 tokens to launch a product. You have {tokensRemaining.toFixed(2)} tokens remaining.
+        </div>
       )}
 
       {/* Actions Taken Component */}
@@ -364,29 +428,88 @@ export default function CenterPanel({
               onClick={() => setShowFullHistory(!showFullHistory)}
               className="text-xs px-3 py-1 h-auto border-gray-300 dark:border-gray-600"
             >
-              {showFullHistory ? 'Show Recent' : 'Show All History'}
+              {showFullHistory ? 'Show Current Round' : 'Show All History'}
             </Button>
           </div>
           <div className="bg-white dark:bg-gray-900 p-4 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 w-full max-w-none">
-            <ul className="list-disc list-inside text-sm text-gray-700 dark:text-gray-300 space-y-1">
-              {actionsTaken.map((action, idx) => (
-                <li key={idx} className="py-1">{action}</li>
+            <ul className="list-disc list-outside pl-[1.0rem] text-sm text-gray-700 dark:text-gray-300 space-y-1">
+              {filteredActions.map((action, idx) => (
+                <li key={idx} className="text-indent-[-1.0rem] pl-[1.0rem] py-1">{action}</li>
               ))}
             </ul>
             {!showFullHistory && actionsTaken.length > 0 && (
               <p className="text-xs text-gray-500 mt-3 italic border-t border-gray-100 dark:border-gray-700 pt-2">
-                Showing recent actions only. Click &quot;Show All History&quot; to see all rounds.
+                Showing current round actions only. Click &quot;Show All History&quot; to see all rounds.
               </p>
             )}
           </div>
         </div>
       )}
 
-      {feedbackMessage && (
+
+      {feedbackMessage && !hasLaunchedInCurrentRound && (
         <div className="mt-4 text-center text-sm text-green-600 dark:text-green-500">
           {feedbackMessage}
         </div>
       )}
+
+      
+      <Dialog open={showLaunchSuccess} onOpenChange={setShowLaunchSuccess}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-center text-black-600 dark:text-green-400">
+              Product Launched Successfully!
+            </DialogTitle>
+          </DialogHeader>
+          <div className="text-center space-y-4">
+            
+            
+            
+            <div className="bg-green-50 dark:bg-green-900/20 p-4 rounded-lg">
+              <p className="text-lg font-semibold text-green-700 dark:text-green-300 mb-2">
+                Revenue earned this round:
+              </p>
+              {isDualMarket ? (
+                <div className="space-y-2">
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm font-medium text-green-700 dark:text-green-300">Market A:</span>
+                    <span className="text-lg font-bold text-green-600 dark:text-green-400">
+                      ${marketARevenue.toFixed(2)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm font-medium text-green-700 dark:text-green-300">Market B:</span>
+                    <span className="text-lg font-bold text-green-600 dark:text-green-400">
+                      ${marketBRevenue.toFixed(2)}
+                    </span>
+                  </div>
+                  <div className="border-t border-green-200 dark:border-green-700 pt-2 mt-2">
+                    <div className="flex justify-between items-center">
+                      <span className="text-sm font-semibold text-green-700 dark:text-green-300">Total:</span>
+                      <span className="text-xl font-bold text-green-600 dark:text-green-400">
+                        ${launchRevenue.toFixed(2)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <p className="text-2xl font-bold text-green-600 dark:text-green-400">
+                  ${launchRevenue.toFixed(2)}
+                </p>
+              )}
+            </div>
+            
+          </div>
+          <DialogFooter className="flex justify-center">
+            <Button 
+              onClick={() => setShowLaunchSuccess(false)}
+              className="bg-black hover:bg-gray-800 text-white"
+            >
+              Continue
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
