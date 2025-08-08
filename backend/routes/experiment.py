@@ -183,8 +183,8 @@ def launch_product():
         existing_launches = ExperimentLaunch.query.filter_by(
             user_id=user_id, round=round_num
         ).count()
-        if existing_launches >= 2:
-            return jsonify({"error": "You have already launched products in both markets this round."}), 400
+        if existing_launches > 0:
+            return jsonify({"error": "You have already launched a product in this round."}), 400
 
         tokens_remaining = calculate_remaining_tokens(user_id)
         launch_cost = 8.0  # 4 tokens per market, total 8 for dual
@@ -292,7 +292,9 @@ def launch_product():
 
         response_data = {
             "revenue": total_revenue,
-            "cost": total_cost
+            "cost": total_cost,
+            "market_a_revenue": revenue_a,
+            "market_b_revenue": revenue_b
         }
         
         if revenue_message:
@@ -755,6 +757,38 @@ def mark_experiment_completion():
         return jsonify({"error": f"Database error: {str(e)}"}), 500
     
     return jsonify({"message": "Experiment marked as completed"}), 200
+
+@experiment_bp.route("/api/experiment/signal-history", methods=["GET"])
+@token_required
+def get_signal_history():
+    user_id = g.user.get('user', {}).get('id')
+    if not user_id:
+        return jsonify({"error": "User ID not found in context."}), 400
+
+    # Get all signals for the user
+    signals = ExperimentSignal.query.filter_by(user_id=user_id).order_by(
+        ExperimentSignal.round, ExperimentSignal.market, ExperimentSignal.signal_type
+    ).all()
+
+    signal_history = []
+    for signal in signals:
+        # Convert signal_type from backend format to display format
+        signal_type_display = signal.signal_type.replace('_', ' ').title()
+        if signal_type_display.startswith('Price '):
+            signal_type_display = 'Price Signal'
+        elif signal_type_display.startswith('Quality '):
+            signal_type_display = 'Quality Signal'
+        elif signal_type_display.startswith('Demand '):
+            signal_type_display = 'Demand Signal'
+
+        signal_history.append({
+            "round": signal.round,
+            "market": signal.market,
+            "signal_type": signal_type_display,
+            "signal_value": signal.signal_value
+        })
+
+    return jsonify({"signal_history": signal_history}), 200
 
 @experiment_bp.route("/api/experiment/check-completion", methods=["GET"])
 @token_required
