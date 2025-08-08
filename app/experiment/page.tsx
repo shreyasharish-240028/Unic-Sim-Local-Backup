@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import LeftPanel from "../components/left-panel";
 import CenterPanel from "../components/center-panel";
 import RightPanel from "../components/right-panel";
-import DiagramWithCaption from "../components/AdvisorySignalDiagram";
+import DiagramWithCaption from "@/app/components/AdvisorySignalDiagram";
 
 const serverUrl = process.env.NEXT_PUBLIC_SERVER_URL || "http://157.173.204.144:5001/api";
 
@@ -502,15 +502,11 @@ export default function ExperimentPage() {
         { withCredentials: true }
       );
 
-      // Update the status with the new round and token count
-      const updatedStatus = {
-        ...status,
-        round: response.data.new_round,
-        tokens_remaining: response.data.tokens_remaining,
-        signals: [],
-        launch: undefined,
-      };
-      setStatus(updatedStatus);
+      // Fetch the updated status to get the new history
+      const refreshed = await axios.get(`${serverUrl}/experiment/status?round=${response.data.new_round}`, {
+        withCredentials: true,
+      });
+      setStatus(refreshed.data);
       
       // Reset UI state
       setFeedbackMessage(undefined);
@@ -573,7 +569,7 @@ export default function ExperimentPage() {
         const tokens = planDetails[1] || '0';
         return `Round ${item.round}: Purchased ${planName} subscription plan, received ${tokens} subscription tokens`;
       } else if (item.action_type === 'round_advancement') {
-        return `Round ${item.round}: Advanced to next round (${tokensSpentStr} token)`;
+        return `Round ${item.round - 1}: Advanced to next round (${tokensSpentStr} token)`;
       }
       return `Round ${item.round}: ${item.action_type}`;
     });
@@ -599,7 +595,7 @@ export default function ExperimentPage() {
   if (!signalSelectionComplete) {
     return (
       <div className="flex flex-col min-h-screen">
-        <main className="flex flex-col lg:flex-row flex-1 p-4 lg:p-8 space-y-6 lg:space-y-0lg:space-x-6">
+        <main className="flex flex-col lg:flex-row flex-1 p-4 lg:p-8 space-y-6 lg:space-y-0 lg:space-x-6">
           <div className="w-full lg:w-1/2">
             <LeftPanel
               userId={status.user_id}
@@ -620,12 +616,12 @@ export default function ExperimentPage() {
             />
           </div>
           {/* SIGNAL DIAGRAM AND CAPTION */}
-          <div className="w-full lg:w-1/2 flex items-center justify-center">
+          <div className="w-full lg:w-1/2 flex items-center justify-center p-4">
             <DiagramWithCaption
               src= "/images/SandboxPicture1.png"
               alt= "Color Code for Signal ranges"
-              containerClassName= "p-4"
-              wrapperClassName= "max-w-md mx-auto"
+              containerClassName= "w-full"
+              wrapperClassName= "w-full"
             />
           </div>
         </main>
