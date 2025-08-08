@@ -10,6 +10,7 @@ type LoginFormProps = {
   onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onSubmit: (e: React.FormEvent) => void;
   message: string;
+  isLoading?: boolean;
   className?: string;
 };
 
@@ -18,6 +19,7 @@ export function LoginForm({
   onChange,
   onSubmit,
   message,
+  isLoading = false,
   className,
 }: LoginFormProps) {
   return (
@@ -38,6 +40,7 @@ export function LoginForm({
             name="email"
             value={form.email}
             onChange={onChange}
+            disabled={isLoading}
           />
         </div>
         <div className="grid gap-3">
@@ -57,10 +60,18 @@ export function LoginForm({
             name="password"
             value={form.password}
             onChange={onChange}
+            disabled={isLoading}
           />
         </div>
-        <Button type="submit" className="w-full cursor-pointer">
-          Login
+        <Button type="submit" className="w-full cursor-pointer" disabled={isLoading}>
+          {isLoading ? (
+            <div className="flex items-center gap-2">
+              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+              Logging in...
+            </div>
+          ) : (
+            'Login'
+          )}
         </Button>
       </div>
       {message && <p className="text-sm text-center text-red-500">{message}</p>}
