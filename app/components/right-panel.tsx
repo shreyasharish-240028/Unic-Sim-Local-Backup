@@ -13,17 +13,6 @@ interface Signal {
   cost: number;
 }
 
-interface Launch {
-  market: string;
-  price: number;
-  quality: number;
-  revenue: number;
-  cost: number;
-  profit: number;
-  market_share: number;
-  timestamp: string;
-}
-
 interface RightPanelProps {
   userId: number;
   tokensRemaining: number;
@@ -31,15 +20,13 @@ interface RightPanelProps {
   currentRound: number;
   totalRounds: number;
   signals: Signal[];
-  launch?: Launch | null;
   onNextRound: () => Promise<void>;
   canProceed: boolean;
-  hasLaunched: boolean;
   summaryRoute?: string;
   disabled?: boolean;
   totalRevenue: number;
   launchOrSkipClicked?: boolean;
-  bothMarketsLaunched?: boolean;
+  userPlan?: number; // 2 = Basic, 4 = Standard, 6 = Premium
 }
 
 
@@ -65,7 +52,7 @@ export default function RightPanel({
   disabled = false,
   totalRevenue,
   launchOrSkipClicked = false,
-  bothMarketsLaunched = false,
+  userPlan,
 }: RightPanelProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [isNextRoundLoading, setIsNextRoundLoading] = useState(false);
@@ -73,7 +60,8 @@ export default function RightPanel({
   
   const isFinalRound = currentRound === totalRounds;
 
-  const planType = userId % 3; 
+  
+  const planType = userPlan ? (userPlan === 6 ? 0 : userPlan === 4 ? 1 : 2) : userId % 3;
 
   const handleFinishSimulation = React.useCallback(async () => {
     setIsLoading(true);
@@ -93,10 +81,6 @@ export default function RightPanel({
       handleFinishSimulation();
     }
   }, [tokensRemaining, isFinalRound, handleFinishSimulation]);
-
-
-
-
 
   return (
     <div className="relative p-6 w-full h-full bg-gray-50 dark:bg-gray-800">
@@ -222,8 +206,6 @@ export default function RightPanel({
         alt="Color Code for Signal Ranges"
         containerClassName="mb-6"
       />
-      
-     
     </div>
   );
 }
