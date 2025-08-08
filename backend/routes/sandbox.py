@@ -807,6 +807,38 @@ def mark_sandbox_completion():
     
     return jsonify({"message": "Sandbox marked as completed"}), 200
 
+@sandbox_bp.route("/api/sandbox/signal-history", methods=["GET"])
+@token_required
+def get_signal_history():
+    user_id = g.user.get('user', {}).get('id')
+    if not user_id:
+        return jsonify({"error": "User ID not found in context."}), 400
+
+    # Get all signals for the user
+    signals = SandboxSignal.query.filter_by(user_id=user_id).order_by(
+        SandboxSignal.round, SandboxSignal.market, SandboxSignal.signal_type
+    ).all()
+
+    signal_history = []
+    for signal in signals:
+        # Convert signal_type from backend format to display format
+        signal_type_display = signal.signal_type.replace('_', ' ').title()
+        if signal_type_display.startswith('Price '):
+            signal_type_display = 'Price Signal'
+        elif signal_type_display.startswith('Quality '):
+            signal_type_display = 'Quality Signal'
+        elif signal_type_display.startswith('Demand '):
+            signal_type_display = 'Demand Signal'
+
+        signal_history.append({
+            "round": signal.round,
+            "market": signal.market,
+            "signal_type": signal_type_display,
+            "signal_value": signal.signal_value
+        })
+
+    return jsonify({"signal_history": signal_history}), 200
+
 @sandbox_bp.route("/api/sandbox/check-completion", methods=["GET"])
 @token_required
 def check_sandbox_completion():
