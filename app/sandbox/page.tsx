@@ -522,7 +522,7 @@ export default function SandboxPage() {
         const tokens = planDetails[1] || '0';
         return `Round ${item.round}: Purchased ${planName} subscription plan, received ${tokens} subscription tokens`;
       } else if (item.action_type === 'round_advancement') {
-        return `Round ${item.round}: Advanced to next round (${item.tokens_spent.toFixed(2)} token)`;
+        return `Round ${item.round - 1}: Advanced to next round (${item.tokens_spent.toFixed(2)} token)`;
       }
       return `Round ${item.round}: ${item.action_type}`;
     });
@@ -539,13 +539,11 @@ export default function SandboxPage() {
         { withCredentials: true }
       );
 
-      // Update the status with the new round and token count
-      const updatedStatus = {
-        ...status,
-        round: response.data.new_round,
-        tokens_remaining: response.data.tokens_remaining,
-      };
-      setStatus(updatedStatus);
+      // Fetch the updated status to get the new history
+      const refreshed = await axios.get(`${serverUrl}/sandbox/status?round=${response.data.new_round}`, {
+        withCredentials: true,
+      });
+      setStatus(refreshed.data);
       
       // Reset UI state
       const newRound = response.data.new_round;
@@ -614,7 +612,7 @@ export default function SandboxPage() {
             />
           </div>
           {/* SIGNAL DIAGRAM AND CAPTION */}
-          <div className="w-full lg:w-1/2 px-4">
+          <div className="w-full lg:w-1/2 flex items-center justify-center p-4">
             <DiagramWithCaption
               src= "/images/SandboxPicture1.png"
               alt= "Color Code for Signal ranges"
