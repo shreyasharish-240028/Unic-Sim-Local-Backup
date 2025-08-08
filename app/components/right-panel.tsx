@@ -44,9 +44,11 @@ interface RightPanelProps {
 
 
 function getDisplaySignalName(signalTypeKey: string) {
-  if (signalTypeKey.startsWith('price')) return 'Price';
-  if (signalTypeKey.startsWith('quality')) return 'Quality';
-  if (signalTypeKey.startsWith('demand')) return 'Demand';
+
+  const lowerSignalType = signalTypeKey.toLowerCase();
+  if (lowerSignalType.includes('price')) return 'Price';
+  if (lowerSignalType.includes('quality')) return 'Quality';
+  if (lowerSignalType.includes('demand')) return 'Demand';
   return signalTypeKey;
 }
 
@@ -70,7 +72,8 @@ export default function RightPanel({
   const router = useRouter();
   
   const isFinalRound = currentRound === totalRounds;
-  const isEvenUserId = userId % 2 === 0;
+
+  const planType = userId % 3; 
 
   const handleFinishSimulation = React.useCallback(async () => {
     setIsLoading(true);
@@ -84,12 +87,14 @@ export default function RightPanel({
     }
   }, [summaryRoute, router]);
 
-  // Auto-redirect to finish simulation when tokens reach 0
+  // Auto-redirect to finish simulation when tokens remaining is less than 1
   React.useEffect(() => {
-    if (tokensRemaining <= 0 && !isFinalRound) {
+    if (tokensRemaining < 1 && !isFinalRound) {
       handleFinishSimulation();
     }
   }, [tokensRemaining, isFinalRound, handleFinishSimulation]);
+
+
 
 
 
@@ -104,15 +109,17 @@ export default function RightPanel({
 
       <div className="mb-6 space-y-2 text-sm text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-900 p-4 rounded-lg shadow-sm">
         <p><strong>Tokens Remaining:</strong> {tokensRemaining.toFixed(2)}</p>
-        {isEvenUserId && (
+        {planType === 0 && (
           <p><strong>Subscription Tokens:</strong> {subscriptionTokens.toFixed(2)}</p>
         )}
+       
+
         <p><strong>Rounds:</strong> {currentRound} / {totalRounds}</p>
         <p><strong>Revenue:</strong> {totalRevenue.toFixed(2)}</p>
       </div>
 
        <div>
-        {isFinalRound || bothMarketsLaunched ? (
+        {isFinalRound ? (
           <Button
             className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-semibold shadow-lg transition-colors duration-200 disabled:opacity-50"
             disabled={isLoading || disabled}
@@ -120,10 +127,10 @@ export default function RightPanel({
           >
             {isLoading ? "Loading..." : "Finish Simulation"}
           </Button>
-        ) : (
+        ) : canProceed ? (
           <Button
-            className="w-full bg-black hover:bg-gray-700 text-white px-6 py-3 font-semibold shadow-lg transition-colors duration-200 disabled:opacity-50"
-            disabled={!canProceed || disabled || !launchOrSkipClicked || isNextRoundLoading || tokensRemaining <= 0}
+            className="bg-black hover:bg-gray-700 text-white px-6 py-3 font-semibold shadow-lg transition-colors duration-200 disabled:opacity-50"
+            disabled={!launchOrSkipClicked || isNextRoundLoading || tokensRemaining <= 0}
             onClick={async () => {
               setIsNextRoundLoading(true);
               try {
@@ -137,11 +144,12 @@ export default function RightPanel({
           >
             {isNextRoundLoading ? "Advancing..." : tokensRemaining <= 0 ? "Insufficient Tokens" : "Next Round"}
           </Button>
-        )}
+        ) : null}
       </div>
 
       <div className="mb-6 mt-6">
         <h3 className="text-lg font-semibold mb-3 text-gray-800 dark:text-white">Signals Purchased</h3>
+
         {signals.length > 0 ? (
           <div className="overflow-x-auto bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700">
             <table className="w-full text-xs border-collapse">
@@ -149,59 +157,54 @@ export default function RightPanel({
                 <tr className="bg-gray-100 dark:bg-gray-800">
                   <th className="border-b border-gray-200 dark:border-gray-700 px-2 py-2 text-left font-semibold text-gray-700 dark:text-gray-300">Market</th>
                   <th className="border-b border-gray-200 dark:border-gray-700 px-2 py-2 text-left font-semibold text-gray-700 dark:text-gray-300">Signal Type</th>
-                  <th className="border-b border-gray-200 dark:border-gray-700 px-2 py-2 text-left font-semibold text-gray-700 dark:text-gray-300">Value</th>
+                  <th className="border-b border-gray-200 dark:border-gray-700 px-2 py-2 text-left font-semibold text-gray-700 dark:text-gray-300">Values</th>
                 </tr>
               </thead>
               <tbody>
                 {(() => {
-                  // Get latest signal for each type in a market
-                  const getLatestSignalsByType = (signals: Signal[]) => {
-                    const latestByType: { [type: string]: Signal } = {};
-                    // Iterate in reverse to get the latest occurrence
-                    for (let i = signals.length - 1; i >= 0; i--) {
-                      const s = signals[i];
-                      if (!latestByType[s.signal_type]) {
-                        latestByType[s.signal_type] = s;
-                      }
+                  // Group signals by market and type
+                  const signalsByMarketAndType: { [market: string]: { [type: string]: Signal[] } } = {};
+                  
+                  signals.forEach(signal => {
+                    if (!signalsByMarketAndType[signal.market]) {
+                      signalsByMarketAndType[signal.market] = {};
                     }
-                    // Sort by type: price, quality, demand
-                    const typeOrder = { 'price': 1, 'quality': 2, 'demand': 3 };
-                    return Object.values(latestByType).sort((a, b) => {
-                      const aOrder = typeOrder[a.signal_type as keyof typeof typeOrder] || 4;
-                      const bOrder = typeOrder[b.signal_type as keyof typeof typeOrder] || 4;
-                      return aOrder - bOrder;
-                    });
-                  };
+                    
 
-                  const marketASignals = getLatestSignalsByType(signals.filter(s => s.market === "Market A"));
-                  const marketBSignals = getLatestSignalsByType(signals.filter(s => s.market === "Market B"));
-
-                  const rows: React.JSX.Element[] = [];
-
-                  // Add Market A signals
-                  marketASignals.forEach((signal) => {
-                    rows.push(
-                      <tr key={`marketA-${signal.signal_type}`} className="hover:bg-gray-50 dark:hover:bg-gray-800">
-                        <td className="border-b border-gray-100 dark:border-gray-700 px-2 py-1 font-medium text-gray-900 dark:text-white">Market A</td>
-                        <td className="border-b border-gray-100 dark:border-gray-700 px-2 py-1 capitalize text-gray-700 dark:text-gray-300">{getDisplaySignalName(signal.signal_type)}</td>
-                        <td className="border-b border-gray-100 dark:border-gray-700 px-2 py-1 text-gray-700 dark:text-gray-300">
-                          {signal.signal_value !== undefined ? signal.signal_value.toFixed(2) : 'N/A'}
-                        </td>
-                      </tr>
-                    );
+                    const baseType = signal.signal_type.toLowerCase().replace(/\s+signal/i, '');
+                    
+                    if (!signalsByMarketAndType[signal.market][baseType]) {
+                      signalsByMarketAndType[signal.market][baseType] = [];
+                    }
+                    
+                    signalsByMarketAndType[signal.market][baseType].push(signal);
                   });
 
-                  // Add Market B signals
-                  marketBSignals.forEach((signal) => {
-                    rows.push(
-                      <tr key={`marketB-${signal.signal_type}`} className="hover:bg-gray-50 dark:hover:bg-gray-800">
-                        <td className="border-b border-gray-100 dark:border-gray-700 px-2 py-1 font-medium text-gray-900 dark:text-white">Market B</td>
-                        <td className="border-b border-gray-100 dark:border-gray-700 px-2 py-1 capitalize text-gray-700 dark:text-gray-300">{getDisplaySignalName(signal.signal_type)}</td>
-                        <td className="border-b border-gray-100 dark:border-gray-700 px-2 py-1 text-gray-700 dark:text-gray-300">
-                          {signal.signal_value !== undefined ? signal.signal_value.toFixed(2) : 'N/A'}
-                        </td>
-                      </tr>
-                    );
+                  const rows: React.JSX.Element[] = [];
+                  
+
+                  const marketOrder = ['Market A', 'Market B'];
+                  const typeOrder = ['price', 'quality', 'demand'];
+                  
+                  marketOrder.forEach(market => {
+                    if (signalsByMarketAndType[market]) {
+                      typeOrder.forEach(type => {
+                        if (signalsByMarketAndType[market][type]) {
+                          const signalsOfType = signalsByMarketAndType[market][type];
+                          const values = signalsOfType.map(s => s.signal_value !== undefined ? s.signal_value.toFixed(2) : 'N/A').join(', ');
+                          
+                          rows.push(
+                            <tr key={`${market}-${type}`} className="hover:bg-gray-50 dark:hover:bg-gray-800">
+                              <td className="border-b border-gray-100 dark:border-gray-700 px-2 py-1 font-medium text-gray-900 dark:text-white">{market}</td>
+                              <td className="border-b border-gray-100 dark:border-gray-700 px-2 py-1 capitalize text-gray-700 dark:text-gray-300">{getDisplaySignalName(type)}</td>
+                              <td className="border-b border-gray-100 dark:border-gray-700 px-2 py-1 text-gray-700 dark:text-gray-300">
+                                {values}
+                              </td>
+                            </tr>
+                          );
+                        }
+                      });
+                    }
                   });
 
                   return rows;
