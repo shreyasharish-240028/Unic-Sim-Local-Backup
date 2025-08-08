@@ -185,7 +185,7 @@ export default function SandboxSummaryPage() {
 
           {/* Performance Overview */}
           <div className="bg-gray-100 dark:bg-gray-900 rounded-lg p-6 mb-8">
-            <h2 className="text-2xl font-semibold mb-4">Performance Overview</h2>--------------------------------------------
+            <h2 className="text-2xl font-semibold mb-4">Performance Overview</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="bg-white dark:bg-gray-800 p-4 rounded-lg shadow-sm">
                 <div className="text-gray-600 dark:text-gray-400 text-sm">Total Revenue</div>
