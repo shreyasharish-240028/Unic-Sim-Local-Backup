@@ -10,7 +10,6 @@ interface Signal {
   signal_type: string;
   market: string;
   signal_value: number;
-  cost: number;
 }
 
 interface RightPanelProps {
