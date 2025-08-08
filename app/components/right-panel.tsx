@@ -203,7 +203,8 @@ export default function RightPanel({
       <DiagramWithCaption
         src="/images/SandboxPicture1.png"
         alt="Color Code for Signal Ranges"
-        containerClassName="mb-6"
+        containerClassName="mb-6 w-full"
+        wrapperClassName="w-full max-w-xl mx-auto"
       />
     </div>
   );

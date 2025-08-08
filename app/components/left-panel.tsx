@@ -213,13 +213,9 @@ export default function LeftPanel({
 
         <div className="flex flex-col space-y-2 mt-8">
           <Button 
-            onClick={handleConfirmSignals} 
+            onClick={onConfirmSignals} 
             disabled={disabled || totalCost > totalAvailableTokens} 
-            className={`w-full font-semibold text-white transition-colors ${
-              selectedAction === "purchased"
-                ? "bg-blue-700 hover:bg-blue-800"
-                : "bg-black hover:bg-gray-700"
-            }`}
+            className="w-full font-semibold text-white transition-colors bg-black hover:bg-gray-700"
           >
             {planType === 0 && totalCost > subscriptionTokens ? 
               'Insufficient Subscription Tokens' : 
@@ -228,13 +224,9 @@ export default function LeftPanel({
           </Button>
 
           <Button
-            onClick={handleSkipSignals}
+            onClick={onSkipSignals}
             disabled={disabled}
-            className={`w-full font-semibold text-white transition-colors ${
-              selectedAction === "skipped"
-                ? "bg-blue-700 hover:bg-blue-800"
-                : "bg-black hover:bg-gray-700"
-            }`}>
+            className="w-full font-semibold text-white transition-colors bg-black hover:bg-gray-700">
             Skip (No Signal)
           </Button>
           <Button 
