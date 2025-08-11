@@ -23,7 +23,7 @@ export function SiteHeader() {
             <NavigationMenu>
             <NavigationMenuList>
                 <NavigationMenuItem>
-                <Link href="/" className="text-lg font-semibold p-6">Unic-Simulator</Link>
+                <Link href="/" className="text-2xl font-bold tracking-wide p-6">Unic Simulator</Link>
                 </NavigationMenuItem>
             </NavigationMenuList>
             </NavigationMenu>     
