@@ -22,7 +22,7 @@ const CountrySelect: React.FC<Props> = ({ value, onChange }) => {
     <div className="space-y-2">
       <Label htmlFor="country">Country of Residence</Label>
       <Select value={value} onValueChange={onChange}>
-        <SelectTrigger id="country" className="w-full mt-2">
+        <SelectTrigger id="country" className="w-full mt-2 border border-black">
           <SelectValue placeholder="Select your country" />
         </SelectTrigger>
         <SelectContent>

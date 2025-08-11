@@ -85,7 +85,7 @@ export default function SurveyPage() {
     <div className="space-y-1">
       <Label>{label}</Label>
       <Select value={value} onValueChange={onChange}>
-        <SelectTrigger className="w-full mt-2">
+        <SelectTrigger className="w-full mt-2 border border-black">
           <SelectValue placeholder={placeholder} />
         </SelectTrigger>
         <SelectContent>
@@ -100,20 +100,33 @@ export default function SurveyPage() {
   );
 
   const renderRadioGroup = (label: string, name: keyof FormState, options: string[]) => (
-  <div className="space-y-1">
-    <Label>{label}</Label>
-    <div className="mt-2">
-      <RadioGroup value={form[name]} onValueChange={(val) => setForm({ ...form, [name]: val })}>
-        {options.map((option) => (
-          <div key={option} className="flex items-center space-x-2">
-            <RadioGroupItem value={option} id={`${name}-${option}`} />
-            <Label htmlFor={`${name}-${option}`}>{option}</Label>
-          </div>
-        ))}
-      </RadioGroup>
+    <div className="space-y-1">
+      <Label>{label}</Label>
+      <div className="mt-2">
+        <RadioGroup
+          value={form[name]}
+          onValueChange={(val) => setForm({ ...form, [name]: val })}
+        >
+          {options.map((option) => (
+            <div key={option} className="flex items-center space-x-2">
+              <RadioGroupItem
+                value={option}
+                id={`${name}-${option}`}
+                className="
+                  border-black
+                  data-[state=checked]:border-black
+                  data-[state=checked]::bg-white 
+                  data-[state=checked]:before:bg-black
+                "
+              />
+              <Label htmlFor={`${name}-${option}`}>{option}</Label>
+            </div>
+          ))}
+        </RadioGroup>
+      </div>
     </div>
-  </div>
-);
+  );
+
 
   return (
     <RequireAuth>
@@ -132,7 +145,7 @@ export default function SurveyPage() {
         <form onSubmit={handleSubmit} className="space-y-6">
 
 
-          <div className= "bg-blue-50 p-6 rounded-lg shadow-sm space-y-6">
+          <div className= "p-6 rounded-lg space-y-6">
             {renderSelect('Age', form.age, (val) => setForm({ ...form, age: val }), ['18-24', '25-34', '35-44', '45-54', '55-64', '65-100'], 'Select age range')}
             {renderRadioGroup('Gender', 'gender', ['Male', 'Female', 'Non-binary'])}
             
