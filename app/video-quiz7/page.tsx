@@ -159,7 +159,7 @@ export default function VidQuiz(){
             </div>
 
             {showQuestion &&(
-                <div className ="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50">
+                <div className ="fixed inset-0 backdrop-blur-sm bg-black/20 flex items-center justify-center z-50">
                     <div className ="bg-white dark:bg-gray-900 dark:text-white rounded-xl p-6 max-w-md w-full shadow-lg">
                         <h3 className ="text-lg font-semibold mb-4">Question:</h3>
                         <p className ="font-semibold mb-4">{question}</p>

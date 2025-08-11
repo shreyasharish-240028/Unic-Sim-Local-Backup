@@ -23,7 +23,7 @@ const DiagramWithCaption: React.FC<DiagramWithCaptionProps> = ({
           src={src}
           alt={alt}
           fill
-          className="object-contain rounded-md shadow-md"
+          className="object-contain rounded-md"
         />
       </div >
       <div className="mt-2 text-base text-gray-900 text-center max-w-md space-y-2">
