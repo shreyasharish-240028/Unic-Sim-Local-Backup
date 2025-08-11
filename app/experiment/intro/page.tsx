@@ -17,7 +17,7 @@ export default function ExperimentIntroPage() {
             <span className="bg-black text-white px-4 py-2 rounded text-4xl md:text-5xl font-extrabold dark:bg-white dark:text-black">Entrepreneurial Task</span>
           </h1>
           
-          <div className="space-y-6 text-lg text-gray-700 dark:text-gray-300">
+          <div className="space-y-6 text-xl text-gray-700 dark:text-gray-300">
             <p className="text-xl font-medium">
               You are about to begin the main entrepreneurial task.
             </p>
