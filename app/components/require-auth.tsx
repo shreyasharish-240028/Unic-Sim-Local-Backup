@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { useRouter } from 'next/navigation';
+import { clearAllLocalStorage } from '../../lib/localStorage';
 
 interface RequireAuthProps {
   children: React.ReactNode;
@@ -19,6 +20,7 @@ export default function RequireAuth({ children }: RequireAuthProps) {
         setChecking(false);
       } catch {
         setChecking(false);
+        clearAllLocalStorage();
         router.push('/login');
       }
     };

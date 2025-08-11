@@ -76,8 +76,11 @@ export default function EquityPlan({ onSubmit, endpoint = 'sandbox' }: EquityPla
 
   return (
     <div className="w-full p-6">
-      <h2 className="text-xl font-semibold mb-4 text-left">Equity Plan</h2>
+      <h2 className="text-xl font-semibold mb-4 text-left">Optional Equity-to-Token Conversion</h2>
+      <p className="mb-4 text-gray-700 dark:text-gray-300">If you are running low on tokens and need additional tokens to continue, you may sell a portion of your equity here.
+         Any equity sold now will reduce your final equity balance and payouts accordingly.</p>
       <div className="flex flex-col md:flex-row justify-center gap-6">
+        
         {equityPlans.map((plan) => (
           <div
             key={plan.name}

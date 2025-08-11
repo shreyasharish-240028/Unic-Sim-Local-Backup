@@ -10,6 +10,7 @@ type SignupFormProps = {
   onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onSubmit: (e: React.FormEvent) => void;
   message: string;
+  isLoading?: boolean;
   className?: string;
 };
 
@@ -18,6 +19,7 @@ export function SignupForm({
   onChange,
   onSubmit,
   message,
+  isLoading = false,
   className,
 }: SignupFormProps) {
   return (
@@ -35,6 +37,7 @@ export function SignupForm({
             name="username"
             value={form.username}
             onChange={onChange}
+            disabled={isLoading}
           />
         </div>
         <div className="grid gap-3">
@@ -46,6 +49,7 @@ export function SignupForm({
             name="email"
             value={form.email}
             onChange={onChange}
+            disabled={isLoading}
           />
         </div>
         <div className="grid gap-3">
@@ -57,10 +61,18 @@ export function SignupForm({
             name="password"
             value={form.password}
             onChange={onChange}
+            disabled={isLoading}
           />
         </div>
-        <Button type="submit" className="w-full cursor-pointer">
-          Sign Up
+        <Button type="submit" className="w-full cursor-pointer" disabled={isLoading}>
+          {isLoading ? (
+            <div className="flex items-center gap-2">
+              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+              Creating account...
+            </div>
+          ) : (
+            'Sign Up'
+          )}
         </Button>
       </div>
       {message && <p className="text-sm text-center text-red-500">{message}</p>}

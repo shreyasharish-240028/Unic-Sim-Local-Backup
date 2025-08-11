@@ -18,7 +18,7 @@ export default function OctIntro() {
         </p>
 
         <p className="text-lg leading-relaxed text-justify">
-          Click "Continue" when you're ready to begin.
+          Click &quot;Continue&quot; when you&apos;re ready to begin.
         </p>
 
         <div className="flex justify-center pt-4">

@@ -144,7 +144,9 @@ export default function ExperimentSummaryPage() {
     );
   }
 
-  const isOddUserId = summary.user_id % 2 === 1;
+  // Determine plan type based on user_id % 3
+  // 0 = subscription, 1 = equity, 2 = no plan
+  const planType = summary.user_id % 3;
 
   return (
     <div className="min-h-screen bg-white dark:bg-black text-gray-900 dark:text-white">
@@ -184,9 +186,7 @@ export default function ExperimentSummaryPage() {
                   </div>
                   {/* Group by market first */}
                   {(() => {
-                    // Create a map of market -> signal types
                     const marketSignals: Record<string, Record<string, number>> = {};
-                    
                     Object.entries(summary.signals_by_type).forEach(([signalType, marketCounts]) => {
                       Object.entries(marketCounts).forEach(([market, count]) => {
                         if (!marketSignals[market]) {
@@ -195,14 +195,16 @@ export default function ExperimentSummaryPage() {
                         marketSignals[market][signalType] = count;
                       });
                     });
-                    
                     return Object.entries(marketSignals).map(([market, signalCounts]) => (
                       <div key={market} className="space-y-1">
                         <div className="font-medium text-sm text-gray-700 dark:text-gray-300">
                           Market {market}
                         </div>
                         {Object.entries(signalCounts).map(([signalType, count]) => (
-                          <div key={`${market}-${signalType}`} className="flex justify-between text-sm text-gray-600 dark:text-gray-400 ml-4">
+                          <div
+                            key={`${market}-${signalType}`}
+                            className="flex justify-between text-sm text-gray-600 dark:text-gray-400 ml-4"
+                          >
                             <span className="capitalize">{getDisplaySignalName(signalType)}:</span>
                             <span>{count}</span>
                           </div>
@@ -241,31 +243,34 @@ export default function ExperimentSummaryPage() {
                   </div>
                 </div>
               </div>
-              <div>
-                <h3 className="text-lg font-medium mb-3">Token Earnings</h3>
-                <div className="space-y-2">
-                  {isOddUserId ? (
-                    <div className="flex justify-between">
-                      <span>Earned from Equity:</span>
-                      <span className="font-semibold dark:text-blue-400">{summary.tokens_earned_from_equity}</span>
-                    </div>
-                  ) : (
-                    <div className="flex justify-between">
-                      <span>Subscription Tokens:</span>
-                      <span className="font-semibold text-purple-600 dark:text-purple-400">{summary.subscription_tokens.toFixed(2)}</span>
-                    </div>
-                  )}
+
+              {(planType === 0 || planType === 1) && (
+                <div>
+                  <h3 className="text-lg font-medium mb-3">Token Earnings</h3>
+                  <div className="space-y-2">
+                    {planType === 1 ? (
+                      <div className="flex justify-between">
+                        <span>Earned from Equity:</span>
+                        <span className="font-semibold dark:text-blue-400">{summary.tokens_earned_from_equity}</span>
+                      </div>
+                    ) : (
+                      <div className="flex justify-between">
+                        <span>Subscription Tokens:</span>
+                        <span className="font-semibold text-purple-600 dark:text-purple-400">{summary.subscription_tokens.toFixed(2)}</span>
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           </div>
 
-          {/* Equity Plan (for odd user IDs) */}
-          {isOddUserId && summary.tokens_deducted_from_equity > 0 && (
+
+          {/* Equity Plan (for planType 1) */}
+          {planType === 1 && summary.tokens_deducted_from_equity > 0 && (
             <div className="bg-gray-100 dark:bg-gray-900 rounded-lg p-6 mb-8">
               <h2 className="text-2xl font-semibold mb-4">Equity Plan Details</h2>
               <div className="space-y-3">
-                
                 <div className="flex justify-between">
                   <span>Tokens Earned:</span>
                   <span className="font-semibold text-green-600 dark:text-green-400">{summary.tokens_earned_from_equity}</span>
@@ -317,4 +322,4 @@ export default function ExperimentSummaryPage() {
       </div>
     </div>
   );
-} 
+}

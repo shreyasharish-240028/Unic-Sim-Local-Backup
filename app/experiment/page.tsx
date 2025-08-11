@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import LeftPanel from "../components/left-panel";
 import CenterPanel from "../components/center-panel";
 import RightPanel from "../components/right-panel";
-import DiagramWithCaption from "../components/AdvisorySignalDiagram";
+import DiagramWithCaption from "@/app/components/AdvisorySignalDiagram";
 
 const serverUrl = process.env.NEXT_PUBLIC_SERVER_URL || "http://157.173.204.144:5001/api";
 
@@ -31,8 +31,6 @@ interface HistoryItem {
   market_share?: number;
   tokens_spent: number;
   timestamp: string;
-  equity_percentage?: number;
-  equity_tokens_earned?: number;
   equity_tokens_received?: number;
   equity_tokens_deducted?: number;
 }
@@ -44,7 +42,7 @@ interface StatusResponse {
   tokens_remaining: number;
   subscription_tokens: number;
   equity_plan_submitted: boolean;
-  signals: { signal_type: string; market: string; signal_value: number; cost: number }[];
+  signals: { signal_type: string; market: string; signal_value: number }[];
   launch?: {
     price: number;
     quality: number;
@@ -56,13 +54,12 @@ interface StatusResponse {
   history: HistoryItem[];
 }
 
-// Remove any duplicate or outdated Signal interface definitions above
-// The correct Signal interface is:
-interface Signal {
-  signal_type: string;
+
+interface SignalHistoryItem {
+  round: number;
   market: string;
+  signal_type: string;
   signal_value: number;
-  cost: number;
 }
 
 // Helper to map backend signal_type keys to user-friendly names
@@ -82,6 +79,7 @@ export default function ExperimentPage() {
   const [status, setStatus] = useState<StatusResponse | null>(null);
   const [hasLaunched, setHasLaunched] = useState<boolean>(false);
   const [launchOrSkipClicked, setLaunchOrSkipClicked] = useState<boolean>(false);
+  const [signalHistory, setSignalHistory] = useState<SignalHistoryItem[]>([]);
 
   const [hint, setHint] = useState<string | null>(null);
   const router = useRouter();
@@ -115,6 +113,24 @@ export default function ExperimentPage() {
     return getPersistedState().stage === 'product-launch';
   });
   const [equityPlanSubmitted, setEquityPlanSubmitted] = useState<boolean>(false);
+
+  // Fetch signal history
+  const fetchSignalHistory = useCallback(async () => {
+    try {
+      const response = await axios.get(`${serverUrl}/experiment/signal-history`, {
+        withCredentials: true,
+      });
+      setSignalHistory(response.data.signal_history || []);
+    } catch (error) {
+      console.error('Error fetching signal history:', error);
+      setSignalHistory([]);
+    }
+  }, []);
+
+  // Fetch signal history when component mounts
+  useEffect(() => {
+    fetchSignalHistory();
+  }, [fetchSignalHistory]);
 
   // Persist stage changes to localStorage
   useEffect(() => {
@@ -215,9 +231,9 @@ export default function ExperimentPage() {
 
   const handleConfirmSignals = async () => {
     if (!status) return;
-    const feedback: { [market: string]: { [signal: string]: string } } = {};
+    const newSignals: SignalHistoryItem[] = [];
+    
     for (const market of markets) {
-      feedback[market] = {};
       for (const signal of selectedSignals[market]) {
         try {
           const signalTypeKey = `${signal.toLowerCase().replace(' signal', '')}_market_${market.split(' ')[1]}`;
@@ -231,14 +247,23 @@ export default function ExperimentPage() {
             { withCredentials: true }
           );
           const data = response.data;
-          const value = data.signal_value !== undefined ? data.signal_value.toFixed(2) : "N/A";
-          feedback[market][signal] = `Value: ${value}`;
+          
+          newSignals.push({
+            round: status.round,
+            market,
+            signal_type: signal,
+            signal_value: data.signal_value
+          });
         } catch (error: unknown) {
           const errorMessage = error instanceof Error ? error.message : "Failed to buy signal.";
-          feedback[market][signal] = errorMessage;
+          console.error('Signal purchase error:', errorMessage);
         }
       }
     }
+    
+    // Update signal history with new signals
+    setSignalHistory(prev => [...prev, ...newSignals]);
+    
     setStage('product-launch');
     setSignalSelectionComplete(true);
     
@@ -247,7 +272,8 @@ export default function ExperimentPage() {
       localStorage.setItem('experiment-current-stage', 'product-launch');
     }
     
-    fetchStatus();
+    
+    await fetchStatus();
   };
 
   const handleSkipSignals = () => {
@@ -371,6 +397,94 @@ export default function ExperimentPage() {
     }
   }
 
+  async function onLaunchWithResponse(market: string, price: number, quality: number, priceA?: number, qualityA?: number, priceB?: number, qualityB?: number) {
+    if (!status) return { revenue: 0 };
+
+    try {
+      let requestData: Record<string, unknown> = {
+        round: status.round,
+        market,
+      };
+
+      // Handle dual market launch
+      if (market === "Market A and B") {
+        requestData = {
+          round: status.round,
+          market: "Market A and B",
+          price_a: priceA,
+          quality_a: qualityA,
+          price_b: priceB,
+          quality_b: qualityB,
+        };
+      } else {
+        // Single market launch
+        requestData = {
+          round: status.round,
+          market,
+          price,
+          quality,
+        };
+      }
+
+      const response = await axios.post(
+        `${serverUrl}/experiment/launch-product`,
+        requestData,
+        {
+          withCredentials: true,
+        }
+      );
+
+      // Check if there's a revenue message from the backend
+      if (response.data.message) {
+        setFeedbackMessage(response.data.message);
+      } else {
+        setFeedbackMessage("Product launched successfully!");
+      }
+      setHasLaunched(true);
+
+      const refreshed = await axios.get(`${serverUrl}/experiment/status?round=${status.round}`, {
+        withCredentials: true,
+      });
+      setStatus(refreshed.data);
+
+      // Return the revenue from the response
+      return { 
+        revenue: response.data.revenue || response.data.total_revenue || 0,
+        market_a_revenue: response.data.market_a_revenue || 0,
+        market_b_revenue: response.data.market_b_revenue || 0
+      };
+    } catch (error: unknown) {
+      let errorMessage = "Launch failed.";
+      
+      if (axios.isAxiosError(error) && error.response?.data?.error) {
+        const backendError = error.response.data.error;
+        
+        if (backendError.includes("Insufficient tokens")) {
+          const required = error.response.data.required || 0;
+          const available = error.response.data.available || 0;
+          let launchTypeMsg = '';
+          if (market === 'Market A and B') {
+            launchTypeMsg = 'Launching in both markets requires 8 tokens.';
+          } else {
+            launchTypeMsg = 'Launching in a single market requires 4 tokens.';
+          }
+          errorMessage = `Insufficient tokens. You need ${required} tokens but only have ${available.toFixed(2)} tokens remaining. ${launchTypeMsg}`;
+        } else if (backendError.includes("already launched")) {
+          errorMessage = "You have already launched a product in this round.";
+        } else if (backendError.includes("required fields")) {
+          errorMessage = "Please fill in all required fields for the launch.";
+        } else {
+          errorMessage = backendError;
+        }
+      } else if (error instanceof Error) {
+        errorMessage = error.message;
+      }
+      
+      setFeedbackMessage(errorMessage);
+      return { revenue: 0 };
+    }
+  }
+
   async function onNextRound() {
     if (!status || status.round >= status.total_rounds) return;
     
@@ -382,15 +496,11 @@ export default function ExperimentPage() {
         { withCredentials: true }
       );
 
-      // Update the status with the new round and token count
-      const updatedStatus = {
-        ...status,
-        round: response.data.new_round,
-        tokens_remaining: response.data.tokens_remaining,
-        signals: [],
-        launch: undefined,
-      };
-      setStatus(updatedStatus);
+      // Fetch the updated status to get the new history
+      const refreshed = await axios.get(`${serverUrl}/experiment/status?round=${response.data.new_round}`, {
+        withCredentials: true,
+      });
+      setStatus(refreshed.data);
       
       // Reset UI state
       setFeedbackMessage(undefined);
@@ -453,7 +563,7 @@ export default function ExperimentPage() {
         const tokens = planDetails[1] || '0';
         return `Round ${item.round}: Purchased ${planName} subscription plan, received ${tokens} subscription tokens`;
       } else if (item.action_type === 'round_advancement') {
-        return `Round ${item.round}: Advanced to next round (${tokensSpentStr} token)`;
+        return `Round ${item.round - 1}: Advanced to next round (${tokensSpentStr} token)`;
       }
       return `Round ${item.round}: ${item.action_type}`;
     });
@@ -479,7 +589,7 @@ export default function ExperimentPage() {
   if (!signalSelectionComplete) {
     return (
       <div className="flex flex-col min-h-screen">
-        <main className="flex flex-col lg:flex-row flex-1 p-4 lg:p-8 space-y-6 lg:space-y-0lg:space-x-6">
+        <main className="flex flex-col lg:flex-row flex-1 p-4 lg:p-8 space-y-6 lg:space-y-0 lg:space-x-6">
           <div className="w-full lg:w-1/2">
             <LeftPanel
               userId={status.user_id}
@@ -500,12 +610,12 @@ export default function ExperimentPage() {
             />
           </div>
           {/* SIGNAL DIAGRAM AND CAPTION */}
-          <div className="w-full lg:w-1/2 flex items-center justify-center">
+          <div className="w-full lg:w-1/2 flex items-center justify-center p-4">
             <DiagramWithCaption
               src= "/images/SandboxPicture1.png"
               alt= "Color Code for Signal ranges"
-              containerClassName= "p-4"
-              wrapperClassName= "max-w-md mx-auto"
+              containerClassName= "w-full"
+              wrapperClassName= "w-full"
             />
           </div>
         </main>
@@ -513,31 +623,7 @@ export default function ExperimentPage() {
     );
   }
 
-  // Compute which markets have already been launched in any round
-  let disabledMarkets: string[] = [];
-  let bothMarketsLaunched = false;
-  if (status) {
-    const launches = status.history.filter(h => h.action_type === 'product_launch');
-    const launchedMarkets = new Set<string>();
-    let launchedDual = false;
-    for (const l of launches) {
-      if (l.market === 'Market A and B') {
-        launchedDual = true;
-        bothMarketsLaunched = true;
-      } else if (l.market === 'Market A' || l.market === 'Market B') {
-        launchedMarkets.add(l.market);
-      }
-    }
-    if (launchedDual) {
-      disabledMarkets = ['Market A', 'Market B', 'Market A and B'];
-    } else {
-      if (launchedMarkets.has('Market A')) disabledMarkets.push('Market A');
-      if (launchedMarkets.has('Market B')) disabledMarkets.push('Market B');
-      if (disabledMarkets.includes('Market A') || disabledMarkets.includes('Market B')) disabledMarkets.push('Market A and B');
-      // Check if both individual markets have been launched
-      bothMarketsLaunched = launchedMarkets.has('Market A') && launchedMarkets.has('Market B');
-    }
-  }
+
 
   return (
     <div className="flex flex-col min-h-screen">
@@ -555,51 +641,32 @@ export default function ExperimentPage() {
             feedbackMessage={feedbackMessage}
             tokensRemaining={status.tokens_remaining}
             disabled={stage !== 'product-launch'}
-            disabledMarkets={disabledMarkets}
             totalRevenue={status.history.filter(h => h.action_type === 'product_launch' && typeof h.revenue === 'number').reduce((sum, h) => sum + (h.revenue || 0), 0)}
             actionsTaken={formatHistoryForDisplay(status.history)}
             setLaunchOrSkipClicked={setLaunchOrSkipClicked}
+            currentRound={status.round}
+            onLaunchWithResponse={onLaunchWithResponse}
           />
         </div>
         <div className="flex-1">
           <RightPanel
+            key={`signal-history-${signalHistory.length}-${JSON.stringify(signalHistory)}`}
             userId={status.user_id}
             tokensRemaining={status.tokens_remaining}
             subscriptionTokens={status.subscription_tokens}
             currentRound={status.round}
             totalRounds={status.total_rounds}
-            signals={(() => {
-              // Build latest signals from history
-              const latest: Record<string, Signal> = {};
-              // Iterate from end to start for most recent
-              for (let i = status.history.length - 1; i >= 0; i--) {
-                const h = status.history[i];
-                if (h.action_type === 'signal_purchase' && h.signal_type && h.market) {
-                  const key = h.market + '-' + h.signal_type;
-                  if (!latest[key]) {
-                    latest[key] = {
-                      signal_type: h.signal_type,
-                      market: h.market,
-                      signal_value: h.signal_value ?? 0,
-                      cost: h.tokens_spent,
-                    };
-                  }
-                }
-              }
-              return Object.values(latest).map(signal => ({
-                ...signal,
-                // Map signal_type to display name for the table
-                signal_type: getDisplaySignalName(signal.signal_type)
-              }));
-            })()}
+            signals={signalHistory.map(item => ({
+              signal_type: item.signal_type,
+              market: item.market,
+              signal_value: item.signal_value
+            }))}
             onNextRound={onNextRound}
             canProceed={launchOrSkipClicked}
-            hasLaunched={hasLaunched}
             disabled={stage !== 'product-launch'}
             totalRevenue={status.history.filter(h => h.action_type === 'product_launch' && typeof h.revenue === 'number').reduce((sum, h) => sum + (h.revenue || 0), 0)}
             summaryRoute="/experiment-summary"
             launchOrSkipClicked={launchOrSkipClicked}
-            bothMarketsLaunched={bothMarketsLaunched}
           />
         </div>
       </main>
