@@ -106,7 +106,9 @@ export default function CenterPanel({
   const validPriceB = isDualMarket ? (typeof priceB === "number" && priceB > 0) : true;
   const validQualityB = isDualMarket ? (typeof qualityB === "number" && qualityB > 0) : true;
   
-  const hasEnoughTokens = tokensRemaining >= 4;
+  const hasEnoughTokens = isDualMarket
+  ? tokensRemaining >= 8
+  : tokensRemaining >= 4;
 
   const canLaunch = validPrice && validQuality && validPriceB && validQualityB && !hasLaunched && hasEnoughTokens && !disabled && !skipLaunchClicked;
 
@@ -409,7 +411,8 @@ export default function CenterPanel({
       {/* Error message */}
       {!hasEnoughTokens && !hasLaunched && (
         <div className="mt-4 mb-4 text-center text-sm text-red-600 dark:text-red-500">
-          You need at least 4 tokens to launch a product. You have {tokensRemaining.toFixed(2)} tokens remaining.
+          You need at least {isDualMarket ? 8 : 4} tokens to launch a product. 
+          You have {tokensRemaining.toFixed(2)} tokens remaining.
         </div>
       )}
 
