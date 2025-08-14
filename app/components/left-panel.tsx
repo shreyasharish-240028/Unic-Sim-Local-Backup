@@ -7,7 +7,6 @@ import { useState, useEffect } from 'react';
 import React from 'react';
 import axios from 'axios';
 
-
 const markets = ['Market A', 'Market B'];
 const signals = ['Price Signal', 'Quality Signal', 'Demand Signal'];
 
@@ -33,7 +32,7 @@ interface LeftPanelProps {
   subscriptionTokens: number;
   round?: number;
   equityPlanSubmitted?: boolean;
-  endpoint?: string; // specify the endpoint
+  endpoint?: string;
 }
 
 export default function LeftPanel({
@@ -49,14 +48,14 @@ export default function LeftPanel({
   subscriptionTokens,
   round,
   equityPlanSubmitted = false,
-  endpoint = 'sandbox' // Default to sandbox
+  endpoint = 'sandbox'
 }: LeftPanelProps) {
-  // Plan assignment based on user_id modulo 3
-  const planType = userId % 3; // 0 = Subscription, 1 = Equity, 2 = Pay-per-signal
+  const planType = userId % 3; 
   const [selectionOrder, setSelectionOrder] = useState<string[]>([]);
   const [showSignalHistory, setShowSignalHistory] = useState(false);
   const [signalHistory, setSignalHistory] = useState<SignalHistoryItem[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
+  const [isPurchasedThisRound, setIsPurchasedThisRound] = useState(false);
 
   const serverUrl = process.env.NEXT_PUBLIC_SERVER_URL || 'http://157.173.204.144:5001/api';
 
@@ -65,19 +64,14 @@ export default function LeftPanel({
   const handleSignalToggle = (market: string, signal: string) => {
     const key = getSignalKey(market, signal);
     const isSelected = selectedSignals[market]?.has(signal);
-    
-    
     if (isSelected) {
       setSelectionOrder(order => order.filter(k => k !== key));
     } else {
       setSelectionOrder(order => [...order, key]);
     }
-    
-    
     onSignalToggle(market, signal);
   };
 
-  
   useEffect(() => {
     const newSelectionOrder: string[] = [];
     markets.forEach(market => {
@@ -87,6 +81,11 @@ export default function LeftPanel({
     });
     setSelectionOrder(newSelectionOrder);
   }, [selectedSignals]);
+
+  useEffect(() => {
+    // Reset purchase lock when round changes
+    setIsPurchasedThisRound(false);
+  }, [round]);
 
   const fetchSignalHistory = async () => {
     setLoadingHistory(true);
@@ -110,20 +109,22 @@ export default function LeftPanel({
     setShowSignalHistory(!showSignalHistory);
   };
 
-  // Cost calculation based on plan type
+  const handleConfirmClick = () => {
+    if (isPurchasedThisRound) return; 
+    setIsPurchasedThisRound(true);
+    onConfirmSignals();
+  };
+
   const totalCost = selectionOrder.reduce((sum, _key, idx) => {
     if (planType === 0) {
-      // Subscription plan users can only use subscription tokens
       if (idx < subscriptionTokens) return sum + 1;
-      return sum; // Cannot buy more signals than subscription tokens
+      return sum;
     } else {
-      // Equity and pay-per-signal users only use regular tokens (no subscription tokens)
       const n = idx + 1;
       return sum + (0.1 * n * n + 0.9 * n);
     }
   }, 0);
 
-  
   const totalAvailableTokens = planType === 0 
     ? subscriptionTokens 
     : tokensRemaining; 
@@ -131,14 +132,12 @@ export default function LeftPanel({
   const selectedSignalCostMap: Record<string, number> = {};
   selectionOrder.forEach((key, idx) => {
     if (planType === 0) {
-      
       if (idx < subscriptionTokens) {
         selectedSignalCostMap[key] = 1;
       } else {
         selectedSignalCostMap[key] = 0; 
       }
     } else {
-      
       const n = idx + 1;
       selectedSignalCostMap[key] = 0.1 * n * n + 0.9 * n;
     }
@@ -193,16 +192,16 @@ export default function LeftPanel({
                     {(() => {
                       if (isSelected) {
                         return `$${(selectedSignalCostMap[key] ?? 1).toFixed(2)}`;
-                                              } else {
-                          const idx = selectionOrder.length;
-                          if (planType === 0) { 
-                            const cost = idx < subscriptionTokens ? 1 : 0;
-                            return idx < subscriptionTokens ? `$${cost.toFixed(2)}` : 'Not Available';
-                          } else {
-                            const cost = 0.1 * (idx + 1) ** 2 + 0.9 * (idx + 1);
-                            return `$${cost.toFixed(2)}`;
-                          }
+                      } else {
+                        const idx = selectionOrder.length;
+                        if (planType === 0) { 
+                          const cost = idx < subscriptionTokens ? 1 : 0;
+                          return idx < subscriptionTokens ? `$${cost.toFixed(2)}` : 'Not Available';
+                        } else {
+                          const cost = 0.1 * (idx + 1) ** 2 + 0.9 * (idx + 1);
+                          return `$${cost.toFixed(2)}`;
                         }
+                      }
                     })()}
                   </div>
                 </button>
@@ -213,13 +212,17 @@ export default function LeftPanel({
 
         <div className="flex flex-col space-y-2 mt-8">
           <Button 
-            onClick={onConfirmSignals} 
-            disabled={disabled || totalCost > totalAvailableTokens} 
+            onClick={handleConfirmClick} 
+            disabled={disabled || totalCost > totalAvailableTokens || isPurchasedThisRound} 
             className="w-full font-semibold text-white transition-colors bg-black hover:bg-gray-700"
           >
-            {planType === 0 && totalCost > subscriptionTokens ? 
-              'Insufficient Subscription Tokens' : 
-              totalCost > 0 ? `Purchase Signals ($${totalCost.toFixed(2)})` : 'Purchase Signals'
+            {isPurchasedThisRound
+              ? 'Purchased'
+              : planType === 0 && totalCost > subscriptionTokens 
+                ? 'Insufficient Subscription Tokens'
+                : totalCost > 0 
+                  ? `Purchase Signals ($${totalCost.toFixed(2)})` 
+                  : 'Purchase Signals'
             }
           </Button>
 
@@ -239,11 +242,9 @@ export default function LeftPanel({
         </div>
       </div>
 
-      {/* Signal History Table */}
       {showSignalHistory && (
         <div className="mt-6 space-y-4">
           <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Signal History</h3>
-          
           {loadingHistory ? (
             <div className="text-center py-8">
               <div className="text-gray-600 dark:text-gray-300">Loading signal history...</div>
@@ -257,19 +258,19 @@ export default function LeftPanel({
               <table className="w-full text-sm border-collapse">
                 <thead>
                   <tr className="bg-gray-100 dark:bg-gray-800">
-                    <th className="border-b border-gray-200 dark:border-gray-700 px-2 py-2 text-left font-semibold text-gray-700 dark:text-gray-300">Round</th>
-                    <th className="border-b border-gray-200 dark:border-gray-700 px-2 py-2 text-left font-semibold text-gray-700 dark:text-gray-300">Market</th>
-                    <th className="border-b border-gray-200 dark:border-gray-700 px-2 py-2 text-left font-semibold text-gray-700 dark:text-gray-300">Signal Type</th>
-                    <th className="border-b border-gray-200 dark:border-gray-700 px-2 py-2 text-left font-semibold text-gray-700 dark:text-gray-300">Signal Value</th>
+                    <th className="border-b px-2 py-2 text-left font-semibold">Round</th>
+                    <th className="border-b px-2 py-2 text-left font-semibold">Market</th>
+                    <th className="border-b px-2 py-2 text-left font-semibold">Signal Type</th>
+                    <th className="border-b px-2 py-2 text-left font-semibold">Signal Value</th>
                   </tr>
                 </thead>
                 <tbody>
                   {signalHistory.map((item, index) => (
                     <tr key={index} className="hover:bg-gray-50 dark:hover:bg-gray-800">
-                      <td className="border-b border-gray-100 dark:border-gray-700 px-2 py-1 text-gray-700 dark:text-gray-300">{item.round}</td>
-                      <td className="border-b border-gray-100 dark:border-gray-700 px-2 py-1 font-medium text-gray-900 dark:text-white">{item.market}</td>
-                      <td className="border-b border-gray-100 dark:border-gray-700 px-2 py-1 capitalize text-gray-700 dark:text-gray-300">{item.signal_type}</td>
-                      <td className="border-b border-gray-100 dark:border-gray-700 px-2 py-1 text-gray-700 dark:text-gray-300">{item.signal_value?.toFixed(2) || 'N/A'}</td>
+                      <td className="border-b px-2 py-1">{item.round}</td>
+                      <td className="border-b px-2 py-1">{item.market}</td>
+                      <td className="border-b px-2 py-1 capitalize">{item.signal_type}</td>
+                      <td className="border-b px-2 py-1">{item.signal_value?.toFixed(2) || 'N/A'}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -280,27 +281,19 @@ export default function LeftPanel({
       )}
 
       {planType === 0 && !equityPlanSubmitted && (
-        <div>
-          <SubscriptionPlan onBuy={onSubscriptionBought} endpoint={endpoint} currentRound={round || 1} />
-        </div>
+        <SubscriptionPlan onBuy={onSubscriptionBought} endpoint={endpoint} currentRound={round || 1} />
       )}
       
       {planType === 1 && !equityPlanSubmitted && (
-        <div>
-          <EquityPlan onSubmit={onEquityPlanSubmit} endpoint={endpoint} />
-        </div>
+        <EquityPlan onSubmit={onEquityPlanSubmit} endpoint={endpoint} />
       )}
       
-
-      
       {equityPlanSubmitted && planType === 1 && (
-        <div>
-          <div className="p-4 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg">
-            <h3 className="text-lg font-semibold text-green-800 dark:text-green-200 mb-2">Equity Plan Submitted</h3>
-            <p className="text-green-700 dark:text-green-300 text-sm">
-              You have already received additional tokens.
-            </p>
-          </div>
+        <div className="p-4 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg">
+          <h3 className="text-lg font-semibold text-green-800 dark:text-green-200 mb-2">Equity Plan Submitted</h3>
+          <p className="text-green-700 dark:text-green-300 text-sm">
+            You have already received additional tokens.
+          </p>
         </div>
       )}
     </div>
