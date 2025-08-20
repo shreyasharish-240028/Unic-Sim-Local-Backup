@@ -6,8 +6,6 @@ from auth_utils import token_required
 
 experiment_bp = Blueprint('experiment', __name__)
 
-
-
 FIXED_SIGNALS = {
     "price_market_A":    [59.4, 57.8, 59.6, 59.0, 59.5, 61.3, 61.2, 58.3, 57.6, 64.4, 56.3, 63.4],
     "quality_market_A":  [82.2, 78.3, 80.9, 81.9, 77.0, 79.4, 79.9, 82.1, 77.9, 80.2, 79.1, 78.3],
@@ -17,8 +15,13 @@ FIXED_SIGNALS = {
     "demand_market_B": [7.6, 6.6, 5.4, 4.2, 5.4, 4.9, 4.4, 6.5, 7.3, 4.9, 6.3, 6.2],
 }
 
+TRUE_MARKET_VALUES = {
+    "Market A": {"price": 60, "quality": 80, "demand": 9},
+    "Market B": {"price": 40, "quality": 60, "demand": 6},
+}
 
-
+INITIAL_TOKENS = 30
+TOTAL_ROUNDS = 12
 
 def calculate_remaining_tokens(user_id: int) -> int:
 
@@ -48,22 +51,23 @@ def calculate_remaining_tokens(user_id: int) -> int:
         user_id=user_id
     ).scalar() or 0
     
+    # Get total revenue earned from product launches
+    total_revenue_earned = db.session.query(db.func.sum(ExperimentHistory.revenue)).filter_by(
+        user_id=user_id,
+        action_type='product_launch'
+    ).scalar() or 0
+    
     total_tokens_used = total_tokens_used_signals + total_tokens_used_launches + total_tokens_used_subscriptions + total_tokens_used_round_advancement
-    total_tokens_available = INITIAL_TOKENS + equity_tokens
+    total_tokens_available = INITIAL_TOKENS + equity_tokens + total_revenue_earned
     return max(float(total_tokens_available) - float(total_tokens_used), 0.00)
 
-
-TRUE_MARKET_VALUES = {
-    "Market A": {"price": 60, "quality": 80, "demand": 9},
-    "Market B": {"price": 40, "quality": 60, "demand": 6},
-}
-
-INITIAL_TOKENS = 30
-TOTAL_ROUNDS = 12
 
 @experiment_bp.route("/api/experiment/buy-signal", methods=["POST"])
 @token_required
 def buy_signal():
+    """Handle a request to purchase a signal for a given round and market."""
+
+    # Extract and validate request data 
     data = request.get_json()
     round_num = data.get("round")
     market = data.get("market")
@@ -76,12 +80,12 @@ def buy_signal():
     if not (round_num and market and signal_type):
         return jsonify({"error": "Missing required fields."}), 400
 
-    # Count how many signals have already been purchased this round (including this one)
+    # Get purchase history and subscription info 
+    # Count how many signals have already been purchased this round (not including this one)
     signals_this_round = ExperimentSignal.query.filter_by(
         user_id=user_id,
         round=round_num
     ).count()
-    idx = signals_this_round  # 0-based index for the signal being purchased now
 
     # Get subscription tokens
     subscription = ExperimentSubscriptionTokens.query.filter_by(user_id=user_id).first()
@@ -89,13 +93,15 @@ def buy_signal():
 
     tokens_remaining = calculate_remaining_tokens(user_id)
     
-    
-    if idx < subscription_tokens:
+    # Calculate cost 
+    if signals_this_round < subscription_tokens:
+        # Covered by subscription
         cost = 1.0
         cost_from_subscription = 1.0
         cost_from_regular = 0.0
     else:
-        n = idx - subscription_tokens + 1
+        # Regular cost calculation, without subscription
+        n = signals_this_round - subscription_tokens + 1
         cost = 0.1 * n * n + 0.9 * n
         cost_from_subscription = 0.0
         cost_from_regular = cost
@@ -113,22 +119,21 @@ def buy_signal():
     if subscription and cost_from_subscription > 0:
         subscription.subscription_tokens -= cost_from_subscription
 
-    # Get the fixed value for this signal type and round
-    # round_num is 1-indexed, so subtract 1 for list index
+    # Retrieve the fixed signal value for this type and round 
     fixed_values = FIXED_SIGNALS.get(signal_type)
-    if not fixed_values or round_num < 1 or round_num > 12:
+    if not fixed_values or round_num < 1 or round_num > TOTAL_ROUNDS:
         return jsonify({"error": "Invalid signal type or round."}), 400
-    signal_value = fixed_values[round_num - 1]
+    signal_value = fixed_values[round_num - 1] # round_num is 1-indexed
 
     new_signal = ExperimentSignal(
         user_id=user_id,
         round=round_num,
         market=market,
         signal_type=signal_type,
+        signal_value=signal_value,
         cost=cost_from_regular,  # Only log the cost covered by regular tokens
         timestamp=datetime.utcnow()
     )
-    new_signal.signal_value = signal_value  # Store the signal value
     db.session.add(new_signal)
     
     history_entry = ExperimentHistory(
@@ -137,17 +142,17 @@ def buy_signal():
         action_type='signal_purchase',
         market=market,
         signal_type=signal_type,
+        signal_value=signal_value,  
         tokens_spent=cost,  
         timestamp=datetime.utcnow()
     )
-    history_entry.signal_value = signal_value  # Store the signal value in history
     db.session.add(history_entry)
     
+    # Commit transaction to DB
     try:
         db.session.commit()
     except Exception as e:
         db.session.rollback()
-        print(f"Database error: {e}")  # Debug line
         return jsonify({"error": f"Database error: {str(e)}"}), 500
 
     return jsonify({
@@ -408,7 +413,7 @@ def experiment_status():
     if not user_id:
         return jsonify({"error": "User ID not found."}), 400
 
-    # Get round from query string, or determine current round automatically
+    # Get round from query string
     round_num = request.args.get("round", type=int)
     
     if not round_num:
@@ -551,7 +556,6 @@ def equity_plan():
         db.session.commit()
     except Exception as e:
         db.session.rollback()
-        print(f"Database error: {e}")  # Debug line
         return jsonify({"error": f"Database error: {str(e)}"}), 500
 
     # Calculate new total tokens available
@@ -603,11 +607,11 @@ def experiment_summary():
 
     # Calculate total tokens spent and remaining (including equity deduction)
     total_tokens_spent = total_tokens_spent_signals + total_tokens_spent_launches + total_tokens_spent_round_advancements
-    total_tokens_available = INITIAL_TOKENS + equity_tokens_earned
+    total_tokens_available = INITIAL_TOKENS + equity_tokens_earned + total_revenue
     remaining_tokens = total_tokens_available - total_tokens_spent - equity_tokens_deducted
 
     # Calculate final tokens: total_tokens + Revenue - Tokens Spent - Equity Deductions
-    final_tokens = total_tokens_available + total_revenue - total_tokens_spent - equity_tokens_deducted
+    final_tokens = total_tokens_available - total_tokens_spent - equity_tokens_deducted
 
     # Store summary data in database
     existing_summary = ExperimentSummary.query.filter_by(user_id=user_id).first()

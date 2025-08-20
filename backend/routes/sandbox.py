@@ -34,9 +34,14 @@ def calculate_remaining_tokens(user_id: int) -> int:
     equity_tokens = db.session.query(db.func.sum(EquityPlan.tokens)).filter_by(
         user_id=user_id
     ).scalar() or 0
+
+    total_revenue_earned = db.session.query(db.func.sum(SandboxHistory.revenue)).filter_by(
+        user_id=user_id,
+        action_type='product_launch'
+    ).scalar() or 0
     
     total_tokens_used = total_tokens_used_signals + total_tokens_used_launches + total_tokens_used_subscriptions + total_tokens_used_round_advancement
-    total_tokens_available = INITIAL_TOKENS + equity_tokens
+    total_tokens_available = INITIAL_TOKENS + equity_tokens + total_revenue_earned
     return max(total_tokens_available - total_tokens_used, 0)
 
 
@@ -646,11 +651,11 @@ def simulation_summary():
 
     # Calculate total tokens spent and remaining (including equity deduction)
     total_tokens_spent = total_tokens_spent_signals + total_tokens_spent_launches + total_tokens_spent_round_advancements
-    total_tokens_available = INITIAL_TOKENS + equity_tokens_earned
+    total_tokens_available = INITIAL_TOKENS + equity_tokens_earned +total_revenue
     remaining_tokens = total_tokens_available - total_tokens_spent - equity_tokens_deducted
 
-    # Calculate final tokens: Total tokens + Revenue - Tokens Spent - Equity Deductions
-    final_tokens = total_tokens_available + total_revenue - total_tokens_spent - equity_tokens_deducted
+    # Calculate final tokens: Total tokens - Tokens Spent - Equity Deductions
+    final_tokens = total_tokens_available - total_tokens_spent - equity_tokens_deducted
 
     # Store summary data in database
     existing_summary = SandboxSummary.query.filter_by(user_id=user_id).first()
