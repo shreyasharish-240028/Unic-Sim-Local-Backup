@@ -335,7 +335,9 @@ def launch_product():
         response_data = {
             "results": results,
             "total_revenue": total_revenue,
-            "total_cost": total_cost
+            "total_cost": total_cost,
+            "market_a_revenue": revenue_a,
+            "market_b_revenue": revenue_b
         }
         
         if revenue_message:
@@ -616,20 +618,7 @@ def simulation_summary():
     total_cost = sum(launch.cost for launch in launches)
     
 
-    launches_by_round = {}
-    for launch in launches:
-        if launch.round not in launches_by_round:
-            launches_by_round[launch.round] = []
-        launches_by_round[launch.round].append(launch)
-    
-    total_tokens_spent_launches = 0
-    for round_launches in launches_by_round.values():
-        if len(round_launches) == 2:
-            # Dual market launch - cost 4 tokens
-            total_tokens_spent_launches += 4
-        else:
-            # Single market launch - cost 2 tokens
-            total_tokens_spent_launches += 2
+    total_tokens_spent_launches = total_launches * 4  # Each market launch costs 4 tokens
 
     # Get tokens spent on round advancements
     round_advancements = SandboxHistory.query.filter_by(
