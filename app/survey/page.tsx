@@ -136,7 +136,7 @@ export default function SurveyPage() {
         {/*SKIP BUTTON REMOVE BEFORE FINAL DEPLOY*/}
         <div className="w-full mb-6">
           <button 
-          onClick= {() => router.push("/experiment")}
+          onClick= {() => router.push("/experiment/intro")}
           className = "w-full bg-teal-500 hover:bg-teal-900 dark:bg-slate-200 hover:bg-slate-700 text-white dark:text-black font-semibold py-2 rounded shadow-md transition-colors"
           >
             Skip to Experiment
