@@ -77,14 +77,14 @@ export const questionBank = {
   },
   //vid8-q1
     "vid8-q1": {
-    question: "Question 8?",
+    question: "Which of these is the larget living animal?",
     options: [
-      { value: "a", label: "Incorrect" },
-      { value: "b", label: "Correct" },
-      { value: "c", label: "Incorrect" },
-      { value: "d", label: "Incorrect" },
+      { value: "a", label: "Humpback Whale" },
+      { value: "b", label: "Whale Shark" },
+      { value: "c", label: "African Elephant" },
+      { value: "d", label: "Blue Whale" },
     ],
-    correctAnswer: "b",
+    correctAnswer: "d",
     }
 };
 export type QuestionId = keyof typeof questionBank;
