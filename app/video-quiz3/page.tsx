@@ -19,6 +19,7 @@ export default function VidQuiz(){
     const videoRef = useRef<HTMLVideoElement | null>(null);
 
     const [showQuestion, setShowQuestion] = useState(false);
+    const [questionId, setQuestionId] = useState<string>("");
     const [selectedAnswer, setSelectedAnswer] = useState<string | null>(null);
     const [isCorrect, setIsCorrect] = useState<boolean | null>(null);
     const [canContinue, setCanContinue] = useState(false);
@@ -35,7 +36,7 @@ export default function VidQuiz(){
             method: "POST",
             headers: {"Content-Type": "application/json"},
             body: JSON.stringify({
-                questionId: "vid3-q1",
+                questionId,
                 answer: selectedAnswer,
             }),
         });
@@ -114,7 +115,9 @@ export default function VidQuiz(){
         if (!showQuestion) return;
         async function fetchQuestion() {
             try{
-                const res = await fetch("/api/get-question?questionId=vid3-q1");
+                const id = "vid3-q1";
+                setQuestionId(id);
+                const res = await fetch(`/api/get-question?questionId=${id}`);
                 const data = await res.json();
                 setQuestion(data.question);
                 setMcqOptions(data.options);
@@ -181,7 +184,7 @@ export default function VidQuiz(){
                         {/*ERROR MESSAGE*/}
                         {isCorrect === false && (
                             <p className="text-red-600 dark:text-red-400 mb-2">
-                                Incorrect Answer. Please Try Again! Remember .......
+                                Incorrect. Please review the video and try again!
                             </p>
                         )}
                         {/*BUTTONS*/}

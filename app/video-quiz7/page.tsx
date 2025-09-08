@@ -19,6 +19,7 @@ export default function VidQuiz(){
     const videoRef = useRef<HTMLVideoElement | null>(null);
 
     const [showQuestion, setShowQuestion] = useState(false);
+    const [questionId, setQuestionId] = useState<string>("");
     const [selectedAnswer, setSelectedAnswer] = useState<string | null>(null);
     const [isCorrect, setIsCorrect] = useState<boolean | null>(null);
     const [canContinue, setCanContinue] = useState(false);
@@ -35,7 +36,7 @@ export default function VidQuiz(){
             method: "POST",
             headers: {"Content-Type": "application/json"},
             body: JSON.stringify({
-                questionId: "vid7-q1",
+                questionId,
                 answer: selectedAnswer,
             }),
         });
@@ -115,7 +116,9 @@ export default function VidQuiz(){
         if (!showQuestion) return;
         async function fetchQuestion() {
             try{
-                const res = await fetch("/api/get-question?questionId=vid7-q1");
+                const id = "vid7-q1";
+                setQuestionId(id);
+                const res = await fetch(`/api/get-question?questionId=${id}`);
                 const data = await res.json();
                 setQuestion(data.question);
                 setMcqOptions(data.options);
