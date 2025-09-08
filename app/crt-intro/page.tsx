@@ -13,8 +13,8 @@ export default function CrtIntro() {
           <span className="bg-black text-white px-4 py-2 rounded text-4xl md:text-5xl font-extrabold dark:bg-white dark:text-black">Behavioral Measurement Task (2/3)</span>
         </h1>
 
-        <p className="text-2xl font-semibold tracking-wide p-6 leading-relaxed text-justify">
-          You will be asked to solve three short questions. Please read each question carefully and provide the first answer that comes to mind. You may change your answer if you think further and believe a different answer is correct. There is no time limit.
+        <p className="text-2xl font-semibold text-center">
+          Please read each question and choose the correct answer.
         </p>
 
         <p className="text-xl font-semibold leading-relaxed text-center">

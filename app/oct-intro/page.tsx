@@ -14,7 +14,7 @@ export default function OctIntro() {
         </h1>
 
         <p className="text-2xl font-semibold tracking-wide p-6 leading-relaxed text-justify">
-          In this task, you will be asked several factual questions (e.g., numeric facts). For each question, please provide a lower bound and an upper bound that you believe the true answer lies between. Your goal is to make this interval as narrow as possible while still having the true answer fall inside your range most of the time. There is no penalty for wider ranges.
+          In this task, you will be asked several factual questions (e.g., numeric facts). For each question, please provide a lower bound and an upper bound that you believe the true answer lies between. Your goal is to make this interval as narrow as possible while still having the true answer fall inside your range most of the time.
         </p>
 
         <p className="text-xl font-semibold leading-relaxed text-center">
