@@ -14,7 +14,7 @@ export default function CrtIntro() {
         </h1>
 
         <p className="text-2xl font-semibold text-center">
-          Please read each question and choose the correct answer.
+          Please read each question and choose the correct answer
         </p>
 
         <p className="text-xl font-semibold leading-relaxed text-center">
