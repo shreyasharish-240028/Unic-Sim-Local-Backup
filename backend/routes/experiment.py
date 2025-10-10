@@ -9,19 +9,17 @@ experiment_bp = Blueprint('experiment', __name__)
 FIXED_SIGNALS = {
     "price_market_A":    [59.4, 57.8, 59.6, 59.0, 59.5, 61.3, 61.2, 58.3, 57.6, 64.4, 56.3, 63.4],
     "quality_market_A":  [82.2, 78.3, 80.9, 81.9, 77.0, 79.4, 79.9, 82.1, 77.9, 80.2, 79.1, 78.3],
-    "demand_market_A": [8.0, 7.5, 9.4, 6.6, 8.7, 7.5, 7.2, 8.0, 9.3, 10.5, 8.7, 11.4],
     "price_market_B": [38.6, 38.8, 38.6, 43.7, 42.5, 39.0, 40.6, 41.9, 38.8, 37.7, 40.1, 40.9],
     "quality_market_B": [63.2, 58.7, 59.0, 61.8, 60.9, 58.0, 59.1, 61.4, 59.0, 62.2, 57.6, 61.1],
-    "demand_market_B": [7.6, 6.6, 5.4, 4.2, 5.4, 4.9, 4.4, 6.5, 7.3, 4.9, 6.3, 6.2],
 }
 
 TRUE_MARKET_VALUES = {
-    "Market A": {"price": 60, "quality": 80, "demand": 9},
-    "Market B": {"price": 40, "quality": 60, "demand": 6},
+    "Market A": {"price": 60, "quality": 80, "demand": 7},
+    "Market B": {"price": 40, "quality": 60, "demand": 4},
 }
 
 INITIAL_TOKENS = 30
-TOTAL_ROUNDS = 12
+TOTAL_ROUNDS = 10
 
 def calculate_remaining_tokens(user_id: int) -> int:
 
@@ -821,7 +819,7 @@ def advance_round():
 
     # Check if user has enough tokens for round advancement
     tokens_remaining = calculate_remaining_tokens(user_id)
-    if tokens_remaining < 1:
+    if tokens_remaining < 3:
         return jsonify({"error": "Insufficient tokens to advance to next round."}), 400
 
     # Get current round
@@ -832,7 +830,7 @@ def advance_round():
         user_id=user_id,
         round=new_round,
         action_type='round_advancement',
-        tokens_spent=1,  # Deduct 1 token for round advancement
+        tokens_spent=3,  # Deduct 3 token for round advancement
         timestamp=datetime.utcnow()
     )
     db.session.add(history_entry)
