@@ -76,7 +76,7 @@ export default function RightPanel({
 
   // Auto-redirect to finish simulation when tokens remaining is less than 1
   React.useEffect(() => {
-    if (tokensRemaining < 1 && !isFinalRound) {
+    if (tokensRemaining < 3 && !isFinalRound) {
       handleFinishSimulation();
     }
   }, [tokensRemaining, isFinalRound, handleFinishSimulation]);
