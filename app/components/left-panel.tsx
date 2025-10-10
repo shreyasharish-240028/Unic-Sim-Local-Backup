@@ -8,7 +8,7 @@ import React from 'react';
 import axios from 'axios';
 
 const markets = ['Market A', 'Market B'];
-const signals = ['Price Signal', 'Quality Signal', 'Demand Signal'];
+const signals = ['Price Signal', 'Quality Signal'];
 
 interface SignalHistoryItem {
   round: number;
