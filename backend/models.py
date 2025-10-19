@@ -170,6 +170,15 @@ class SandBoxSubscriptionTokens(db.Model):
     subscription_tokens = db.Column(db.Float, nullable=False)
     submitted_at = db.Column(db.DateTime, default=datetime.utcnow)
 
+class SandboxSummary(db.Model):
+    __tablename__ = 'sandbox_summary'
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, nullable=False)
+    total_revenue = db.Column(db.Float, nullable=False)
+    final_tokens = db.Column(db.Float, nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
 # Experiment-specific tables
 class ExperimentSignal(db.Model):
     __tablename__ = 'experiment_signals'
@@ -210,17 +219,19 @@ class ExperimentHistory(db.Model):
     user_id = db.Column(db.Integer, nullable=False)
     round = db.Column(db.Integer, nullable=False)
     action_type = db.Column(db.String(20), nullable=False)  # 'signal_purchase', 'product_launch'
-    market = db.Column(db.String(50), nullable=True)  # nullable for some actions
-    signal_type = db.Column(db.String(20), nullable=True)  # nullable for launch actions
+    market = db.Column(db.String(50), nullable=True)  
+    signal_type = db.Column(db.String(20), nullable=True)  
     signal_value = db.Column(db.Float, nullable=True)  
-    price = db.Column(db.Float, nullable=True)  # nullable for signal actions
-    quality = db.Column(db.Float, nullable=True)  # nullable for signal actions
+    price = db.Column(db.Float, nullable=True) 
+    quality = db.Column(db.Float, nullable=True)  
     # Dual market launch fields
     price_a = db.Column(db.Float, nullable=True)  # Market A price for dual launches
     quality_a = db.Column(db.Float, nullable=True)  # Market A quality for dual launches
     price_b = db.Column(db.Float, nullable=True)  # Market B price for dual launches
     quality_b = db.Column(db.Float, nullable=True)  # Market B quality for dual launches
     revenue = db.Column(db.Float, nullable=True)
+    revenue_a = db.Column(db.Float, nullable = True) # Revenue earned from Market A
+    revenue_b = db.Column(db.Float, nullable = True) # Revenue earned from Market B
     cost = db.Column(db.Float, nullable=True, default=0.0)
     profit = db.Column(db.Float, nullable=True)
     market_share = db.Column(db.Float, nullable=True)
@@ -244,15 +255,6 @@ class ExperimentEquityPlan(db.Model):
     tokens = db.Column(db.Float, nullable=False)
     tokens_deducted = db.Column(db.Float, nullable=False, default=0.0)
     submitted_at = db.Column(db.DateTime, default=datetime.utcnow)
-
-class SandboxSummary(db.Model):
-    __tablename__ = 'sandbox_summary'
-
-    id = db.Column(db.Integer, primary_key=True)
-    user_id = db.Column(db.Integer, nullable=False)
-    total_revenue = db.Column(db.Float, nullable=False)
-    final_tokens = db.Column(db.Float, nullable=False)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 class ExperimentSummary(db.Model):
     __tablename__ = 'experiment_summary'
