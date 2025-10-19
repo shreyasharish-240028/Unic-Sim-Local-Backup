@@ -278,6 +278,8 @@ def launch_product():
             price_b=price_b,  # Market B price
             quality_b=quality_b,  # Market B quality
             revenue=total_revenue,
+            revenue_a = revenue_a,
+            revenue_b = revenue_b,
             cost=total_cost,
             profit=0,  # Not calculated
             market_share=0,  # Not calculated
@@ -475,6 +477,8 @@ def experiment_status():
             "price_b": h.price_b,  # Market B price for dual launches
             "quality_b": h.quality_b,  # Market B quality for dual launches
             "revenue": h.revenue,
+            "revenue_a": h.revenue_a,
+            "revenue_b": h.revenue_b,
             "cost": h.cost,
             "profit": h.profit,
             "market_share": h.market_share,
