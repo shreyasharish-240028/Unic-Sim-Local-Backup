@@ -26,6 +26,8 @@ interface HistoryItem {
   price_b?: number;  // Market B price for dual launches
   quality_b?: number;  // Market B quality for dual launches
   revenue?: number;
+  revenue_a?: number;
+  revenue_b?: number;
   cost?: number;
   profit?: number;
   market_share?: number;
@@ -532,42 +534,90 @@ export default function ExperimentPage() {
   }
 
   const formatHistoryForDisplay = (history: HistoryItem[]) => {
-    return history.map((item) => {
-      const tokensSpentStr = (typeof item.tokens_spent === 'number' && !isNaN(item.tokens_spent))
+  return history.map((item) => {
+    const tokensSpentStr =
+      typeof item.tokens_spent === "number" && !isNaN(item.tokens_spent)
         ? item.tokens_spent.toFixed(2)
-        : 'N/A';
-      if (item.action_type === 'signal_purchase') {
-        const valueStr = (typeof item.signal_value === 'number' && !isNaN(item.signal_value))
-          ? item.signal_value.toFixed(2)
-          : 'N/A';
-        return `Round ${item.round}: Bought ${getDisplaySignalName(item.signal_type || '')} in ${item.market} → Value: ${valueStr} (${tokensSpentStr} tokens)`;
-      } else if (item.action_type === 'product_launch') {
-        if (item.market === "Market A and B" && item.price_a !== undefined && item.quality_a !== undefined && item.price_b !== undefined && item.quality_b !== undefined) {
-          // Dual market launch
-          return `Round ${item.round}: Launched in Market A (Price ${item.price_a}, Quality ${item.quality_a}) and Market B (Price ${item.price_b}, Quality ${item.quality_b}) → Revenue: ${typeof item.revenue === 'number' && !isNaN(item.revenue) ? item.revenue.toFixed(2) : 'N/A'} (${tokensSpentStr} tokens)`;
-        } else {
-          // Single market launch
-          return `Round ${item.round}: Launched product in ${item.market} at Price ${item.price} and Quality ${item.quality} → Revenue: ${typeof item.revenue === 'number' && !isNaN(item.revenue) ? item.revenue.toFixed(2) : 'N/A'} (${tokensSpentStr} tokens)`;
-        }
-      } else if (item.action_type === 'equity_plan') {
-        const tokensEarned = (typeof item.equity_tokens_received === 'number' && !isNaN(item.equity_tokens_received)) 
-          ? item.equity_tokens_received.toFixed(0) 
-          : 'N/A';
-        const tokensDeducted = (typeof item.equity_tokens_deducted === 'number' && !isNaN(item.equity_tokens_deducted)) 
-          ? item.equity_tokens_deducted.toFixed(0) 
-          : '0';
-        return `Round ${item.round}: Equity plan - received ${tokensEarned} tokens, will deduct ${tokensDeducted} tokens at the end`;
-      } else if (item.action_type === 'sub_purchase') {
-        const planDetails = item.signal_type?.split('_') || [];
-        const planName = planDetails[0] || 'Unknown';
-        const tokens = planDetails[1] || '0';
-        return `Round ${item.round}: Purchased ${planName} subscription plan, received ${tokens} subscription tokens`;
-      } else if (item.action_type === 'round_advancement') {
-        return `Round ${item.round - 1}: Advanced to next round (${tokensSpentStr} token)`;
+        : "N/A";
+
+    switch (item.action_type) {
+      case "signal_purchase": {
+        const valueStr =
+          typeof item.signal_value === "number" && !isNaN(item.signal_value)
+            ? item.signal_value.toFixed(2)
+            : "N/A";
+        return `Round ${item.round}: Bought ${getDisplaySignalName(
+          item.signal_type || ""
+        )} signal in ${item.market} → Value: ${valueStr} (${tokensSpentStr} tokens)`;
       }
-      return `Round ${item.round}: ${item.action_type}`;
-    });
-  };
+
+      case "product_launch": {
+        if (
+          item.market === "Market A and B" &&
+          item.price_a !== undefined &&
+          item.quality_a !== undefined &&
+          item.price_b !== undefined &&
+          item.quality_b !== undefined
+        ) {
+          // Dual market launch
+          return `Round ${item.round}: Product Launch
+            Market A: Price: ${item.price_a}, Quality: ${item.quality_a} → Revenue: ${
+            typeof item.revenue_a === "number" && !isNaN(item.revenue_a)
+              ? item.revenue_a.toFixed(2)
+              : "N/A"
+          }
+            Market B: Price: ${item.price_b}, Quality: ${item.quality_b} → Revenue: ${
+            typeof item.revenue_b === "number" && !isNaN(item.revenue_b)
+              ? item.revenue_b.toFixed(2)
+              : "N/A"
+          }
+            Total Revenue: ${
+              typeof item.revenue === "number" && !isNaN(item.revenue)
+                ? item.revenue.toFixed(2)
+                : "N/A"
+            } (Tokens spent: ${tokensSpentStr})`;
+                  } else {
+                    // Single market launch
+                    return `Round ${item.round}: Product Launch
+            ${item.market}: Price: ${item.price}, Quality: ${item.quality} → Revenue: ${
+            typeof item.revenue === "number" && !isNaN(item.revenue)
+              ? item.revenue.toFixed(2)
+              : "N/A"
+          } (Tokens spent: ${tokensSpentStr})`;
+        }
+      }
+
+      case "equity_plan": {
+        const tokensEarned =
+          typeof item.equity_tokens_received === "number" &&
+          !isNaN(item.equity_tokens_received)
+            ? item.equity_tokens_received.toFixed(0)
+            : "N/A";
+        const tokensDeducted =
+          typeof item.equity_tokens_deducted === "number" &&
+          !isNaN(item.equity_tokens_deducted)
+            ? item.equity_tokens_deducted.toFixed(0)
+            : "0";
+        return `Round ${item.round}: Equity plan - received ${tokensEarned} tokens, will deduct ${tokensDeducted} tokens at the end`;
+      }
+
+      case "sub_purchase": {
+        const planDetails = item.signal_type?.split("_") || [];
+        const planName = planDetails[0] || "Unknown";
+        const tokens = planDetails[1] || "0";
+        return `Round ${item.round}: Purchased ${planName} subscription plan, received ${tokens} subscription tokens`;
+      }
+
+      case "round_advancement": {
+        return `Round ${item.round - 1}: Advanced to next round (${tokensSpentStr} tokens)`;
+      }
+
+      default:
+        return `Round ${item.round}: ${item.action_type}`;
+    }
+  });
+};
+
 
   const fetchStatus = useCallback(async () => {
     try {
