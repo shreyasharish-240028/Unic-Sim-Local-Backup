@@ -433,7 +433,13 @@ export default function CenterPanel({
           <div className="bg-white dark:bg-gray-900 p-4 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 w-full max-w-none">
             <ul className="list-disc list-outside pl-[1.0rem] text-sm text-gray-700 dark:text-gray-300 space-y-1">
               {filteredActions.map((action, idx) => (
-                <li key={idx} className="text-indent-[-1.0rem] pl-[1.0rem] py-1">{action}</li>
+                <li
+                  key={idx}
+                  className="text-indent-[-1.0rem] pl-[1.0rem] py-1"
+                  style={{ whiteSpace: "pre-line" }}
+                >
+                  {action}
+                </li>
               ))}
             </ul>
             {!showFullHistory && actionsTaken.length > 0 && (
