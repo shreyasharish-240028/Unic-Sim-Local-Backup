@@ -4,7 +4,6 @@ import { useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Video from "next-video";
 import vid1 from "@/videos/Video 1.mp4";
-import { parse } from "subtitle";
 
 type SubtitleLine = {
     start: number;
@@ -16,7 +15,9 @@ export default function VidQuiz(){
     const router = useRouter();
     const [transcript, setTranscript] = useState<SubtitleLine[]>([]);
     const[currentTime, setCurrentTime] = useState<number>(0);
-    const videoRef = useRef<HTMLVideoElement | null>(null);
+    //const videoRef = useRef<HTMLVideoElement | null>(null);
+    const videoWrapperRef = useRef<HTMLDivElement | null>(null);   //1111
+    const [videoEl, setVideoEl] = useState<HTMLVideoElement | null>(null); //2222
 
     const [showQuestion, setShowQuestion] = useState(false);
     const [questionId, setQuestionId] = useState<string>("");
@@ -28,6 +29,9 @@ export default function VidQuiz(){
 
 
     const handleVideoEnd = () => setShowQuestion(true);
+
+    const isActive = (line: SubtitleLine) =>
+        currentTime >= line.start - 0.1 && currentTime <= line.end + 0.1;
 
     const handleSubmit = async () => {
         if (!selectedAnswer) return;
@@ -54,61 +58,53 @@ export default function VidQuiz(){
         setSelectedAnswer(null);
         setIsCorrect(null);
         setCanContinue(false);
-        const video = videoRef.current;
-        if (video) {
-            video.currentTime = 0;
-            video.play();
+        //const video = videoRef.current;
+        if (videoEl) {
+            videoEl.currentTime = 0;
+            videoEl.play();
         }
     };
 
 
     useEffect(() => {
         async function fetchTranscript() {
-            try {
-                const res = await fetch("/transcripts/vid1.srt");
-                const srt = await res.text();
-
-                const parsed = parse(srt) as {
-                    type: "cue";
-                    data: {
-                        start: number;
-                        end: number;
-                        text: string;
-                    };
-                }[];                          // parsed is an array of cue objects
-
-                if (Array.isArray(parsed)) {
-                    const cues = parsed
-                        .filter((item) => item.type === "cue")
-                        .map((item) => ({
-                            start: item.data.start / 1000,
-                            end: item.data.end / 1000,
-                            text: item.data.text.replace(/<[^>]+>/g, ""),
-                        })) as SubtitleLine[];
-
-                    setTranscript(cues);
-                } else {
-                    console.error("Parsed result is not an array:", parsed);
-                    }
-            } catch (err) {
-                    console.error("Failed to fetch or parse subtitles:", err);
-                }
+           try {
+            const res = await fetch("/transcripts/vid1.json");
+            if (!res.ok) throw new Error("Unable to load Transcript");
+            const data: SubtitleLine[] = await res.json();
+            setTranscript(data);
+           } catch (err){
+            console.error("Error generating transcript JSON:", err);
+           }
         }
 
         fetchTranscript();
     }, []);
 
     useEffect(() => {
-        const video = videoRef.current;
-        if (!video) return;
-        const handleTimeUpdate = () => {
-            setCurrentTime(video.currentTime);
-        };
-        video.addEventListener("timeupdate", handleTimeUpdate)
-        return () => {
-            video.removeEventListener("timeupdate", handleTimeUpdate);
-        };
+        if (videoWrapperRef.current){
+            const video = videoWrapperRef.current.querySelector("video");
+            if (video) setVideoEl(video);
+        }
+
     }, []);
+    useEffect(() => {
+        if (!videoEl) return;
+        const handleTimeUpdate = () =>{
+            setCurrentTime(videoEl.currentTime);
+            console.log("Current time:", videoEl.currentTime);
+        };
+        videoEl.addEventListener("timeupdate", handleTimeUpdate);
+        return () => videoEl.removeEventListener("timeupdate", handleTimeUpdate);
+    }, [videoEl]);
+
+    useEffect(() => {
+        const activeLine = document.querySelector(".current-line");
+        if (activeLine) {
+            activeLine.scrollIntoView({behavior: "smooth", block: "center"});
+        }
+    }, [currentTime]);
+
     
     useEffect(() => {
         if (!showQuestion) return;
@@ -132,13 +128,12 @@ export default function VidQuiz(){
             
             <div className="lg:w-2/3 w-full h-full flex flex-col">
                 <h2 className="text-2xl font-semibold mb-4 text-left">
-                    Welcome to FlexTech (Video Module 1)
+                    Welcome to UnicSim (Video Module 1)
                 </h2>
-                <div className="flex-1">
-                    <Video ref = {videoRef} src={vid1} onEnded ={handleVideoEnd} className="w-full h-full"/>
+                <div className="flex-1" ref={videoWrapperRef}>
+                    <Video src={vid1} onEnded ={handleVideoEnd} className="w-full h-full"/>
 
-
-                    {/*SKIP BUTTON REMOVE BEFORE FINAL DEPLOY*/}
+{/*SKIP BUTTON REMOVE BEFORE FINAL DEPLOY*/}
                     <div className="mt-4">
                         <button onClick= {() => router.push("/sandbox")}
                         className = "bg-teal-500 hover:bg-teal-900 dark:bg-slate-200 hover:bg-slate-700 text-white dark:text-black font-semibold px-4 py-2 rounded shadow-md transition-colors"
@@ -148,20 +143,21 @@ export default function VidQuiz(){
                     </div>
                 </div>
             </div>
-
+{/*TRANSCRIPT PANEL*/}
             <div className="lg:w-1/3 w-full bg-indigo-100 dark:bg-gray-800 rounded-xl p-4 overflow-y-auto h-full lg:mt-12">
                 <h2 className="text-xl font-semibold mb-3 text-gray-900 dark:text-white">
                     Transcript
                 </h2>
                 <div className="space-y-2 text-sm">
+                    {transcript.length === 0 &&(
+                        <p className="text-grey-350 italic text-center"> Loading Transcript</p>
+                    )}
+
                     {transcript.map((line, index) => (
                         <p
                             key = {index}
-                            className={`text-sm ${
-                                currentTime >= line.start && currentTime <= line.end
-                                    ? "bg-blue-100 dark:bg-blue-900 font-semibold text-blue-800 dark:text-blue-200"
-                                    : "text-gray-900 dark:text-gray-300"
-                            }`}
+                            className= "text-lg text-grey-900" 
+                            
                         >
                             {line.text}
                         </p>
