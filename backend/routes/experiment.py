@@ -704,14 +704,17 @@ def buy_subscription():
     plan_names = {2: 'Basic', 4: 'Standard', 6: 'Premium'}
     plan_name = plan_names.get(tokens, 'Custom')
 
+    plan_rewards = {'Basic': 2, "Standard": 5, "Premium": 9}
+    tokens_granted = plan_rewards.get(plan_name, tokens)
+
     subscription = ExperimentSubscriptionTokens.query.filter_by(user_id=user_id).first()
 
     if subscription:
-        subscription.subscription_tokens += tokens
+        subscription.subscription_tokens += tokens_granted
     else:
         subscription = ExperimentSubscriptionTokens(
             user_id=user_id,
-            subscription_tokens=tokens
+            subscription_tokens=tokens_granted
         )
         db.session.add(subscription)
 
@@ -732,7 +735,7 @@ def buy_subscription():
     )
     db.session.add(history_entry)
     
-    history_entry.signal_type = f"{plan_name}_{tokens}"
+    history_entry.signal_type = f"{plan_name}_{tokens_granted}"
     
     try:
         db.session.commit()
@@ -742,7 +745,7 @@ def buy_subscription():
         return jsonify({"error": f"Database error: {str(e)}"}), 500
 
     return jsonify({
-        "message": f"Successfully purchased {tokens} tokens.",
+        "message": f"Successfully purchased {tokens_granted} tokens.",
         "total_subscription_tokens": subscription.subscription_tokens
     }), 200
 
