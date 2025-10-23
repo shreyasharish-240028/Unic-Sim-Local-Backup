@@ -81,31 +81,34 @@ export default function SubscriptionPlan({ onBuy, endpoint = 'sandbox', currentR
   }, [endpoint, currentRound]);
 
   const handleBuy = async (tokens: number) => {
-    setLoading(true);
-    setMessage('');
-    setError('');
-    try {
-      const response = await axios.post(
-        `${process.env.NEXT_PUBLIC_SERVER_URL}/${endpoint}/buy-subscription`,
-        { tokens },
-        { withCredentials: true }
-      );
+  setLoading(true);
+  setMessage('');
+  setError('');
+  try {
+    const response = await axios.post(
+      `${process.env.NEXT_PUBLIC_SERVER_URL}/${endpoint}/buy-subscription`,
+      { tokens },
+      { withCredentials: true }
+    );
 
-      const data = response.data;
+    const data = response.data;
 
-      setMessage(`Successfully bought ${tokens} subscription tokens. Total: ${data.total_subscription_tokens}`);
-      setHasPurchasedThisRound(true); // Mark as purchased this round
-      setPurchasedPlanThisRound(tokens); // Track which plan was purchased
-      if (onBuy) {
-          onBuy();
-      }
-    } catch (error: unknown) {
-      console.error('Error buying subscription:', error);
-      setError('Failed to purchase subscription. Please try again.');
-    } finally {
-      setLoading(false);
+    const messageText = data.message || `Successfully bought subscription.`;
+
+    setMessage(`${messageText} Total: ${data.total_subscription_tokens}`);
+    setHasPurchasedThisRound(true);
+    setPurchasedPlanThisRound(tokens);
+    if (onBuy) {
+      onBuy();
     }
-  };
+  } catch (error: unknown) {
+    console.error('Error buying subscription:', error);
+    setError('Failed to purchase subscription. Please try again.');
+  } finally {
+    setLoading(false);
+  }
+};
+
 
   return (
     <div className="w-full p-6">
