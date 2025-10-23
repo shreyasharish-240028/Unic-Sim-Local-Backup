@@ -41,6 +41,7 @@ interface StatusResponse {
   tokens_remaining: number;
   subscription_tokens: number;
   equity_plan_submitted: boolean;
+  plan_type: number;
   signals: { signal_type: string; market: string; signal_value: number; cost: number }[];
   launch?: {
     price: number;
@@ -242,6 +243,7 @@ export default function SandboxPage() {
               round: status.round,
               market,
               signal_type: signalTypeKey,
+              plan_type: status.plan_type || 0,
             },
             { withCredentials: true }
           );
