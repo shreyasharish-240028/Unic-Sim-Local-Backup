@@ -70,7 +70,8 @@ def buy_signal():
     data = request.get_json()
     round_num = data.get("round")
     market = data.get("market")
-    signal_type = data.get("signal_type")  
+    signal_type = data.get("signal_type")
+    plan_type = data.get("plan_type")  # Get plan_type from request
 
     user_id = g.user.get('user', {}).get('id')
     if not user_id:
@@ -79,20 +80,9 @@ def buy_signal():
     if not (round_num and market and signal_type):
         return jsonify({"error": "Missing required fields."}), 400
 
-    
-    # Count signals paid with regular tokens in this round 
-    # Only count signals where cost > 0 (paid with regular tokens)
-    previous_signals_with_regular_tokens = SandboxSignal.query.filter_by(
-        user_id=user_id,
-        round=round_num
-    ).filter(SandboxSignal.cost > 0).count()
-
-    # Count total previous signals of this type for this market 
-    total_previous_signals = SandboxSignal.query.filter_by(
-        user_id=user_id,
-        market=market,
-        signal_type=signal_type
-    ).count()
+    # Determine plan type from user_id if not provided in request (fallback)
+    if plan_type is None:
+        plan_type = int(user_id) % 3
 
     # Count how many signals have already been purchased this round (including this one)
     signals_this_round = SandboxSignal.query.filter_by(
@@ -106,29 +96,35 @@ def buy_signal():
 
     tokens_remaining = calculate_remaining_tokens(user_id)
     
-    # Calculate cost using the frontend formula
-    if idx < subscription_tokens:
+    # Handle subscription plan users (plan_type === 0)
+    if plan_type == 0:
+        # For subscription plan users, only use subscription tokens
+        if subscription_tokens <= 0:
+            return jsonify({
+                "error": "Insufficient subscription tokens.",
+                "required": 1,
+                "available": subscription_tokens
+            }), 400
+        
+        # Deduct from subscription tokens only
+        subscription.subscription_tokens -= 1
         cost = 1.0
         cost_from_subscription = 1.0
         cost_from_regular = 0.0
     else:
-        n = idx - subscription_tokens + 1
+        # For equity plan users (plan_type === 1) and no plan users (plan_type === 2)
+        # They CANNOT have subscription tokens, so always use regular pricing
+        n = signals_this_round + 1  # No subscription tokens to subtract
         cost = 0.1 * n * n + 0.9 * n
         cost_from_subscription = 0.0
         cost_from_regular = cost
-    
-    total_available_tokens = tokens_remaining + subscription_tokens
 
-    if total_available_tokens < cost:
-        return jsonify({
-            "error": "Insufficient tokens.",
-            "required": cost,
-            "available": total_available_tokens
-        }), 400
-
-    # Deduct from subscription tokens if available
-    if subscription and cost_from_subscription > 0:
-        subscription.subscription_tokens -= cost_from_subscription
+        if tokens_remaining < cost:
+            return jsonify({
+                "error": "Insufficient tokens.",
+                "required": cost,
+                "available": tokens_remaining
+            }), 400
 
     # Get the fixed value for this signal type and round
     # round_num is 1-indexed, so subtract 1 for list index
@@ -523,12 +519,17 @@ def sandbox_status():
         
         history_data.append(history_item)
 
+    # Determine plan type based on user_id % 3
+    # 0 = subscription, 1 = equity, 2 = no plan
+    plan_type = int(user_id) % 3
+
     return jsonify({
         "round": round_num,
         "user_id": user_id,
         "tokens_remaining": tokens_remaining,
         "subscription_tokens": subscription_tokens,
         "equity_plan_submitted": equity_plan_submitted,
+        "plan_type": plan_type,
         "signals": signals_data,
         "launch": launch_data,
         "history": history_data,
