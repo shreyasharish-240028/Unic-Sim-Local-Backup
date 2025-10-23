@@ -30,8 +30,8 @@ export default function VidQuiz(){
 
     const handleVideoEnd = () => setShowQuestion(true);
 
-    const isActive = (line: SubtitleLine) =>
-        currentTime >= line.start - 0.1 && currentTime <= line.end + 0.1;
+    // const isActive = (line: SubtitleLine) =>
+    //     currentTime >= line.start - 0.1 && currentTime <= line.end + 0.1;
 
     const handleSubmit = async () => {
         if (!selectedAnswer) return;
