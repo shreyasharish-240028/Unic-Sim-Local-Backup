@@ -69,7 +69,8 @@ def buy_signal():
     data = request.get_json()
     round_num = data.get("round")
     market = data.get("market")
-    signal_type = data.get("signal_type")  
+    signal_type = data.get("signal_type")
+    plan_type = data.get("plan_type")  
 
     user_id = g.user.get('user', {}).get('id')
     if not user_id:
@@ -78,8 +79,12 @@ def buy_signal():
     if not (round_num and market and signal_type):
         return jsonify({"error": "Missing required fields."}), 400
 
+    # Determine plan type from user_id 
+    if plan_type is None:
+        plan_type = int(user_id) % 3
+
     # Get purchase history and subscription info 
-    # Count how many signals have already been purchased this round (not including this one)
+    # Count how many signals have already been purchased this round 
     signals_this_round = ExperimentSignal.query.filter_by(
         user_id=user_id,
         round=round_num
@@ -91,31 +96,33 @@ def buy_signal():
 
     tokens_remaining = calculate_remaining_tokens(user_id)
     
-    # Calculate cost 
-    if signals_this_round < subscription_tokens:
-        # Covered by subscription
+    # Handle subscription plan users (plan_type === 0)
+    if plan_type == 0:
+        # For subscription plan users, only use subscription tokens
+        if subscription_tokens <= 0:
+            return jsonify({
+                "error": "Insufficient subscription tokens.",
+                "required": 1,
+                "available": subscription_tokens
+            }), 400
+        
+        # Deduct from subscription tokens 
+        subscription.subscription_tokens -= 1
         cost = 1.0
-        cost_from_subscription = 1.0
         cost_from_regular = 0.0
     else:
-        # Regular cost calculation, without subscription
-        n = signals_this_round - subscription_tokens + 1
+        # For equity plan users (plan_type === 1) and no plan users (plan_type === 2)
+        n = signals_this_round + 1  
         cost = 0.1 * n * n + 0.9 * n
-        cost_from_subscription = 0.0
+
         cost_from_regular = cost
-    
-    total_available_tokens = tokens_remaining + subscription_tokens
 
-    if total_available_tokens < cost:
-        return jsonify({
-            "error": "Insufficient tokens.",
-            "required": cost,
-            "available": total_available_tokens
-        }), 400
-
-    # Deduct from subscription tokens if available
-    if subscription and cost_from_subscription > 0:
-        subscription.subscription_tokens -= cost_from_subscription
+        if tokens_remaining < cost:
+            return jsonify({
+                "error": "Insufficient tokens.",
+                "required": cost,
+                "available": tokens_remaining
+            }), 400
 
     # Retrieve the fixed signal value for this type and round 
     fixed_values = FIXED_SIGNALS.get(signal_type)
@@ -129,7 +136,7 @@ def buy_signal():
         market=market,
         signal_type=signal_type,
         signal_value=signal_value,
-        cost=cost_from_regular,  # Only log the cost covered by regular tokens
+        cost=cost_from_regular,  
         timestamp=datetime.utcnow()
     )
     db.session.add(new_signal)
@@ -495,12 +502,16 @@ def experiment_status():
         
         history_data.append(history_item)
 
+
+    plan_type = int(user_id) % 3
+
     return jsonify({
         "round": round_num,
         "user_id": user_id,
         "tokens_remaining": tokens_remaining,
         "subscription_tokens": subscription_tokens,
         "equity_plan_submitted": equity_plan_submitted,
+        "plan_type": plan_type,
         "signals": signals_data,
         "launch": launch_data,
         "history": history_data,
