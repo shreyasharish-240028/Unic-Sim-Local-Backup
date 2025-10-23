@@ -25,7 +25,7 @@ const plans = [
 
 interface SubscriptionPlanProps {
   onBuy?: () => void;
-  endpoint?: string; // specify the endpoint
+  endpoint?: string; 
   currentRound?: number; 
 }
 
@@ -55,7 +55,6 @@ export default function SubscriptionPlan({ onBuy, endpoint = 'sandbox', currentR
         const subscriptionTokens = response.data.subscription_tokens;
         if (subscriptionTokens > 0) {
           // Determine which plan they have based on subscription tokens
-          // Note: We're not setting userPlan anymore since it's unused
         }
 
         // Check if user has already purchased a subscription this round
