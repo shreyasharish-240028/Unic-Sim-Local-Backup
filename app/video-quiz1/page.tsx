@@ -189,7 +189,7 @@ export default function VidQuiz(){
                         {/*ERROR MESSAGE*/}
                         {isCorrect === false && (
                             <p className="text-red-600 dark:text-red-400 mb-2">
-                                Incorrect. Please review the video and try again!
+                                Incorrect, Please review the video and try again!
                             </p>
                         )}
                         {/*BUTTONS*/}
