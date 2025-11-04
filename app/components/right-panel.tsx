@@ -4,7 +4,15 @@ import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import React from "react";
-import DiagramWithCaption from "@/app/components/AdvisorySignalDiagram"; 
+import DiagramWithCaption from "@/app/components/AdvisorySignalDiagram";
+import NormalDistExplanation from "./normal-distribution";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion" 
+
 
 interface Signal {
   signal_type: string;
@@ -200,12 +208,26 @@ export default function RightPanel({
         )}
       </div>
 
-      <DiagramWithCaption
-        src="/images/SandboxPicture1.png"
-        alt="Color Code for Signal Ranges"
-        containerClassName="mb-6 w-full"
-        wrapperClassName="w-full"
-      />
+      <Accordion type="single" collapsible defaultValue="">
+        <AccordionItem value="graph1">
+          <AccordionTrigger>Normal Distribution of Advisory Signals</AccordionTrigger>
+          <AccordionContent>
+            <NormalDistExplanation />
+          </AccordionContent>
+        </AccordionItem>
+
+          <AccordionItem value="graph2">
+            <AccordionTrigger>Probability Intervals Around a Given Signal (x)</AccordionTrigger>
+              <AccordionContent>
+                <DiagramWithCaption
+                  src="/images/ProbabilityofSignals.png"
+                  alt="Color Code for Signal Ranges"
+                  containerClassName="mb-6 w-full"
+                  wrapperClassName="w-full"
+                />
+              </AccordionContent>
+        </AccordionItem>
+      </Accordion>
     </div>
   );
 }
