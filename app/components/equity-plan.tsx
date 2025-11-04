@@ -74,39 +74,55 @@ export default function EquityPlan({ onSubmit, endpoint = 'sandbox' }: EquityPla
     }
   };
 
-  return (
-    <div className="w-full p-6">
-      <h2 className="text-xl font-semibold mb-4 text-left">Optional Equity-to-Token Conversion</h2>
-      <p className="mb-4 text-gray-700 dark:text-gray-300">If you are running low on tokens and need additional tokens to continue, you may sell a portion of your equity here.
-         Any equity sold now will reduce your final equity balance and payouts accordingly.</p>
-      <div className="flex flex-col md:flex-row justify-center gap-6">
-        
-        {equityPlans.map((plan) => (
+return (
+    <div className="p-6 mt-8  border border-gray-200  rounded-2xl">
+      <h2 className="text-xl font-bold text-gray-900 dark:text-white text-center mb-3">
+        Optional Equity-to-Token Conversion
+      </h2>
+      <p className="text-sm text-gray-700  text-left max-w-2xl mx-auto mb-8">
+        If you're running low on tokens, you can exchange a portion of your equity for additional tokens. 
+        Any equity sold now will reduce your final equity balance and payouts accordingly.
+      </p>
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-3xl mx-auto">
+        {equityPlans.map(plan => (
           <div
             key={plan.name}
-            className="flex flex-col items-center bg-white border border-gray-300 dark:bg-black dark:border-gray-700 rounded-xl shadow p-6 w-full max-w-xs"
+            className="flex flex-col justify-between bg-white dark:bg-black border border-gray-300 dark:border-gray-700 rounded-xl shadow-sm p-5 transition-all hover:shadow-md"
           >
-            <h3 className="text-xl font-semibold mb-2">{plan.name}</h3>
-            <p className="mb-4 text-gray-700 dark:text-gray-300">{plan.description}</p>
+            <div>
+              <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2 text-center">
+                {plan.name}
+              </h3>
+              <p className="text-sm text-gray-700 dark:text-gray-300 text-center mb-4">
+                {plan.description}
+              </p>
+            </div>
             <Button
-              className="w-full mt-2 min-w-[80px] border bg-white text-black border-gray-300 hover:bg-gray-100 dark:bg-black dark:text-white dark:border-gray-700 dark:hover:bg-gray-800 text-sm"
               onClick={() => handleSubmit(plan.tokensReceived, plan.tokensDeducted)}
-              variant="outline"
               disabled={loading}
+              className="w-full font-semibold text-white bg-black hover:bg-gray-800 dark:bg-white dark:text-black dark:hover:bg-gray-100 transition-colors"
             >
-              {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Submit
+              {loading ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Submitting...
+                </>
+              ) : (
+                'Submit'
+              )}
             </Button>
           </div>
         ))}
       </div>
+
       {message && (
-        <div className="mt-4 p-4 text-center rounded-lg bg-muted text-muted-foreground text-sm dark:bg-muted/80 dark:text-white">
+        <div className="mt-6 p-3 text-center text-sm bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-700 rounded-lg text-green-800 dark:text-green-200">
           {message}
         </div>
       )}
       {error && (
-        <div className="mt-4 p-4 text-center rounded-lg bg-red-100 text-red-800 text-sm">
+        <div className="mt-6 p-3 text-center text-sm bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-700 rounded-lg text-red-800 dark:text-red-200">
           {error}
         </div>
       )}
