@@ -7,6 +7,13 @@ import LeftPanel from "../components/left-panel";
 import CenterPanel from "../components/center-panel";
 import RightPanel from "../components/right-panel";
 import DiagramWithCaption from "@/app/components/AdvisorySignalDiagram";
+import NormalDistExplanation from "../components/normal-distribution";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion" 
 
 const serverUrl = process.env.NEXT_PUBLIC_SERVER_URL || "http://157.173.204.144:5001/api";
 
@@ -607,7 +614,8 @@ export default function ExperimentPage() {
         const planDetails = item.signal_type?.split("_") || [];
         const planName = planDetails[0] || "Unknown";
         const tokens = planDetails[1] || "0";
-        return `Round ${item.round}: Purchased ${planName} subscription plan, received ${tokens} subscription tokens`;
+        const sub_cost = item.tokens_spent
+        return `Round ${item.round}: Purchased ${planName} plan for ${sub_cost} tokens, received ${tokens} subscription tokens`;
       }
 
       case "round_advancement": {
@@ -661,14 +669,36 @@ export default function ExperimentPage() {
               endpoint="experiment"
             />
           </div>
-          {/* SIGNAL DIAGRAM AND CAPTION */}
-          <div className="w-full lg:w-1/2 flex items-center justify-center p-4">
-            <DiagramWithCaption
-              src= "/images/SandboxPicture1.png"
-              alt= "Color Code for Signal ranges"
-              containerClassName= "w-full"
-              wrapperClassName= "w-full"
-            />
+            <div className="w-full max-w-3xl mx-auto">
+            <Accordion
+              type="single"
+              collapsible
+              defaultValue="graph2"
+              className="w-full"
+            >
+              <AccordionItem value="graph1" className="w-full">
+                <AccordionTrigger className="w-full">
+                  Normal Distribution of Advisory Signals
+                </AccordionTrigger>
+                <AccordionContent>
+                  <NormalDistExplanation />
+                </AccordionContent>
+              </AccordionItem>
+
+              <AccordionItem value="graph2" className="w-full">
+                <AccordionTrigger className="w-full">
+                  Probability Intervals Around a Given Signal (x)
+                </AccordionTrigger>
+                <AccordionContent>
+                  <DiagramWithCaption
+                    src="/images/ProbabilityofSignals.png"
+                    alt="Probability Intervals Around a Given Signal (x)"
+                    containerClassName="mb-6 w-full"
+                    wrapperClassName="w-full"
+                  />
+                </AccordionContent>
+              </AccordionItem>
+            </Accordion>
           </div>
         </main>
       </div>
