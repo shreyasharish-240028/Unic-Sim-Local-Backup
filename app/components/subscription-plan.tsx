@@ -6,19 +6,15 @@ import axios from 'axios';
 import { Loader2 } from 'lucide-react';
 
 const plans = [
-  {
-    name: 'Basic',
-    description: '2 signals',
-    tokens: 2,
-  },
+
   {
     name: 'Standard',
-    description: '5 signals',
-    tokens: 4,
+    description: '2 subscription tokens',
+    tokens: 2.5,
   },
   {
     name: 'Premium',
-    description: '9 signals',
+    description: '4 subscription tokens',
     tokens: 6,
   },
 ];
@@ -120,13 +116,13 @@ export default function SubscriptionPlan({ onBuy, endpoint = 'sandbox', currentR
           return (
             <div
               key={plan.name}
-              className="flex flex-col items-center bg-white border border-gray-300 dark:bg-black dark:border-gray-700 rounded-xl shadow p-6 w-full max-w-xs"
+              className="flex flex-col items-center bg-white border border-gray-300 rounded-xl p-6 w-full max-w-xs"
             >
               <h3 className="text-xl font-semibold mb-2">{plan.name}</h3>
               <p className="mb-4 text-gray-700 dark:text-gray-300">{plan.description}</p>
               {!hasPurchasedThisRound && (
                 <Button
-                  className="w-full mt-2 min-w-[80px] border bg-white text-black border-gray-300 hover:bg-gray-100 dark:bg-black dark:text-white dark:border-gray-700 dark:hover:bg-gray-800 text-sm"
+                  className="w-full font-semibold text-white transition-colors bg-black hover:bg-gray-700 hover:text-white"
                   onClick={() => handleBuy(plan.tokens)}
                   variant="outline"
                   disabled={loading}
