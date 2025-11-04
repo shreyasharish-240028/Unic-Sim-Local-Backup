@@ -28,7 +28,7 @@ const DiagramWithCaption: React.FC<DiagramWithCaptionProps> = ({
       </div>
       <div className="text-sm max-w-2xl space-y-4 leading-relaxed">
         <p className="text-sm text-gray-800 dark:text-gray-200">
-          If you get an advisory signal x, we can think of the true value as somewhere near x — but with decreasing likelihood the farther you go from x.
+          If you get an advisory signal x, we can think of the true value as somewhere near x, but with decreasing likelihood the farther you go from x.
         </p>
         <div className="bg-gray-50 dark:bg-gray-800 rounded-lg p-4 border border-gray-200 dark:border-gray-700">
           <p className="font-semibold text-gray-900 dark:text-white mb-3">
