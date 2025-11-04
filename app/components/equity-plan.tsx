@@ -80,7 +80,7 @@ return (
         Optional Equity-to-Token Conversion
       </h2>
       <p className="text-sm text-gray-700  text-left max-w-2xl mx-auto mb-8">
-        If you're running low on tokens, you can exchange a portion of your equity for additional tokens. 
+        If you&apos;re running low on tokens, you can exchange a portion of your equity for additional tokens. 
         Any equity sold now will reduce your final equity balance and payouts accordingly.
       </p>
 

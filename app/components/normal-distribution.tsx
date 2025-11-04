@@ -50,7 +50,7 @@ const NormalDistExplanation: React.FC = () => {
             2. Example: Mean = 50, Standard Deviation = 2
           </h2>
           <p>
-            Let's imagine the ideal market value (mean) is <strong>50</strong>,
+            Let&apos;s imagine the ideal market value (mean) is <strong>50</strong>,
             and the uncertainty (standard deviation) is <strong>2</strong>.
             Most of the advisory signals will fall near 50 — for example, 49,
             50, 51 — while fewer will be far away, such as 46 or 54.

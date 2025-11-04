@@ -32,12 +32,12 @@ const DiagramWithCaption: React.FC<DiagramWithCaptionProps> = ({
         </p>
         <div className="bg-gray-50 dark:bg-gray-800 rounded-lg p-4 border border-gray-200 dark:border-gray-700">
           <p className="font-semibold text-gray-900 dark:text-white mb-3">
-            Here's what that means in practice:
+            Here&apos;s what that means in practice:
           </p>
           <ul className="list-disc list-outside pl-6 text-left space-y-2 text-gray-700 dark:text-gray-300">
             <li><span className="font-medium">68%</span>  chance the signal falls within 1 standard deviation</li>
-            <li><span className="font-medium">95%</span> chance it's within 2 standard deviations</li>
-            <li><span className="font-medium">99.7%</span> chance it's within 3 standard deviations</li>
+            <li><span className="font-medium">95%</span> chance it&apos;s within 2 standard deviations</li>
+            <li><span className="font-medium">99.7%</span> chance it&apos;s within 3 standard deviations</li>
           </ul>
         </div>
       </div>
