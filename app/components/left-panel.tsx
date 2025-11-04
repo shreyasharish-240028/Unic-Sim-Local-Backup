@@ -121,7 +121,7 @@ export default function LeftPanel({
       return sum;
     } else {
       const n = idx + 1;
-      return sum + (0.1 * n * n + 0.9 * n);
+      return sum + (1 + (0.4 * (n-1)));
     }
   }, 0);
 
@@ -139,7 +139,7 @@ export default function LeftPanel({
       }
     } else {
       const n = idx + 1;
-      selectedSignalCostMap[key] = 0.1 * n * n + 0.9 * n;
+      selectedSignalCostMap[key] = 1 + (0.4 * (n-1));
     }
   });
 
@@ -152,7 +152,7 @@ export default function LeftPanel({
         )}
       </div>
 
-      <div className="bg-gray-100 mt-12 dark:bg-gray-800 rounded-lg p-4 space-y-2">
+      <div className="bg-gray-100 mt-12  rounded-lg p-4 space-y-2">
         <div className="flex justify-between items-center">
           <span className="font-medium">Tokens Remaining:</span>
           <span className="text-lg font-bold text-green-600 dark:text-green-400">{tokensRemaining.toFixed(2)}</span>
@@ -182,27 +182,39 @@ export default function LeftPanel({
               return (
                 <button
                   key={key}
-                  className={`w-full min-w-[80px] border rounded px-2 py-1 ${isSelected ? 'bg-blue-500 text-white' : 'bg-white text-black'} border-gray-300 hover:bg-gray-100 hover:text-black dark:bg-black dark:text-white dark:border-gray-700 dark:hover:bg-gray-800`}
+                  className={`w-full min-w-[80px] rounded-lg border px-3 py-2 text-center text-sm font-medium transition-all
+                    ${isSelected 
+                      ? 'border-green-500 bg-green-50 text-green-900' 
+                      : 'border-gray-300 bg-white hover:border-gray-400'
+                    }
+                    ${disabled || (planType === 0 && !isSelected && selectionOrder.length >= subscriptionTokens) 
+                      ? 'opacity-50 cursor-not-allowed' 
+                      : ''
+                    }`}
                   type="button"
                   onClick={() => handleSignalToggle(market, signal)}
                   disabled={disabled || (planType === 0 && !isSelected && selectionOrder.length >= subscriptionTokens)}
                 >
-                  {isSelected ? 'Selected' : 'Select'}
-                  <div className="text-xs mt-1">
-                    {(() => {
-                      if (isSelected) {
-                        return `$${(selectedSignalCostMap[key] ?? 1).toFixed(2)}`;
-                      } else {
-                        const idx = selectionOrder.length;
-                        if (planType === 0) { 
-                          const cost = idx < subscriptionTokens ? 1 : 0;
-                          return idx < subscriptionTokens ? `$${cost.toFixed(2)}` : 'Not Available';
+                  <div className="flex flex-col items-center">
+                    <span className="font-semibold">
+                      {isSelected ? 'Selected' : 'Select'}
+                    </span>
+                    <span className="text-xs mt-0.5">
+                      {(() => {
+                        if (isSelected) {
+                          return `$${(selectedSignalCostMap[key] ?? 1).toFixed(2)}`;
                         } else {
-                          const cost = 0.1 * (idx + 1) ** 2 + 0.9 * (idx + 1);
-                          return `$${cost.toFixed(2)}`;
+                          const idx = selectionOrder.length;
+                          if (planType === 0) { 
+                            const cost = idx < subscriptionTokens ? 1 : 0;
+                            return idx < subscriptionTokens ? `$${cost.toFixed(2)}` : 'Not Available';
+                          } else {
+                            const cost = 1 + 0.4 * idx;
+                            return `$${cost.toFixed(2)}`;
+                          }
                         }
-                      }
-                    })()}
+                      })()}
+                    </span>
                   </div>
                 </button>
               );
@@ -235,7 +247,12 @@ export default function LeftPanel({
           <Button 
             onClick={handleToggleSignalHistory} 
             disabled={disabled} 
-            className={`w-full ${showSignalHistory ? 'bg-red-600 hover:bg-red-700' : 'bg-blue-600 hover:bg-blue-700'} text-white`}
+            className={`w-full border-1 bg-white text-black ${
+              showSignalHistory
+                ? 'border-red-600 hover:bg-red-50'
+                : 'border-black hover:bg-gray-50'
+            }`}
+
           >
             {showSignalHistory ? 'Hide Signal History' : 'Show Signal History'}
           </Button>
