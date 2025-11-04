@@ -164,9 +164,9 @@ export default function CenterPanel({
 
   const getLaunchDescription = () => {
     if (isDualMarket) {
-      return `Market A: price ${priceA}, quality ${qualityA} | Market B: price ${priceB}, quality ${qualityB}`;
+      return `Market A - Price: ${priceA}, Quality: ${qualityA} | Market B - Price: ${priceB}, Quality: ${qualityB}`;
     } else {
-      return `${selectedMarket}: price ${currentPrice}, quality ${currentQuality}`;
+      return `${selectedMarket} - Price: ${currentPrice}, Quality ${currentQuality}`;
     }
   };
 
@@ -354,40 +354,31 @@ export default function CenterPanel({
                   <DialogHeader>
                     <DialogTitle className= "text-center">Confirm Launch</DialogTitle>
                   </DialogHeader>
-                 {/* LAUNCH POP UP CHANGES */}
-                 <ul className="list-disc list-outside pl-[0.75rem] text-gray-700 space-y-1">
-                  <li className="pl-[0.75rem] text-indent-[-0.75rem]">
-                    <span className="font-semibold">Cost:</span> Launching this product will deduct {isDualMarket ? '8' : '4'} tokens from your balance.
-                  </li>
-                  <li className="pl-[0.75rem] text-indent-[-0.75rem]">
-                    <span className="font-semibold">Competition:</span> Each product you launch will compete with others for customers.
-                  </li>
-                  <li className="pl-[0.75rem] text-indent-[-0.75rem]">
-                    <span className="font-semibold">Market Fit:</span> The closer your chosen price and quality are to the market’s ideal values, the more customers you’ll attract and higher your profit.
-                  </li>
-                  <li className="pl-[0.75rem] text-indent-[-0.75rem]">
-                    <span className="font-semibold">Revenue Calculation:</span>
-                  </li>
-                </ul>
 
+                 <div className="space-y-2 text-gray-700">
+                  <p><span className="font-semibold">Cost:</span> Launching this product will deduct {isDualMarket ? '8' : '4'} tokens from your balance.</p>
+                  <p><span className="font-semibold">Competition:</span> Each product you launch will compete with others for customers.</p>
+                  <p><span className="font-semibold">Market Fit:</span> The closer your chosen price and quality are to the market’s ideal values, the more customers you’ll attract and higher your profit.</p>
+                </div>
 
+                  <p><span className="font-semibold">Revenue Calculation:</span></p>
                   <MarketShareFormula />
-                  <ul className= "text-indent-[-0.75rem]">
-                    <li><span className="font-semibold">Reminder:</span> if your product is far from the ideal price or quality, you will attract fewer customers and earn less profit.</li>
-                  </ul>
+
+                  <p> <span className="font-semibold">Reminder:</span> If your product is far from the ideal price or quality, you will attract fewer customers and earn less profit.</p>
+
 
                   <p className="mb-4">
-                    Are you sure you want to launch your product with the following configuration? This action cannot be undone this round.
+                    Are you sure you want to launch your product with the following configuration? This action cannot be undone.
                   </p>
                   <div className="mb-4 p-3 bg-gray-50 dark:bg-gray-800 rounded">
                     <p className="text-sm font-medium">{getLaunchDescription()}</p>
                   </div>
                   <DialogFooter className="flex justify-end space-x-2">
-                    <Button variant="secondary" onClick={() => setShowConfirm(false)}>
+                    <Button variant="secondary" className="transition-colors hover:bg-gray-200" onClick={() => setShowConfirm(false)}>
                       Cancel
                     </Button>
-                    <Button variant="destructive" onClick={handleConfirmLaunch} disabled={disabled}>
-                      Confirm Launch ({isDualMarket ? '8' : '4'} tokens)
+                    <Button variant="default" onClick={handleConfirmLaunch} disabled={disabled}>
+                      Confirm Launch (costs {isDualMarket ? '8' : '4'} tokens)
                     </Button>
                   </DialogFooter>
                 </DialogContent>
