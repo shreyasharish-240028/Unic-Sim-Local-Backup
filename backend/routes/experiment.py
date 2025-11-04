@@ -7,15 +7,15 @@ from auth_utils import token_required
 experiment_bp = Blueprint('experiment', __name__)
 
 FIXED_SIGNALS = {
-    "price_market_A":    [59.4, 57.8, 59.6, 59.0, 59.5, 61.3, 61.2, 58.3, 57.6, 64.4, 56.3, 63.4],
-    "quality_market_A":  [82.2, 78.3, 80.9, 81.9, 77.0, 79.4, 79.9, 82.1, 77.9, 80.2, 79.1, 78.3],
-    "price_market_B": [38.6, 38.8, 38.6, 43.7, 42.5, 39.0, 40.6, 41.9, 38.8, 37.7, 40.1, 40.9],
-    "quality_market_B": [63.2, 58.7, 59.0, 61.8, 60.9, 58.0, 59.1, 61.4, 59.0, 62.2, 57.6, 61.1],
+    "price_market_A":    [42.7, 42.7, 40.4, 40.5, 40.9, 41.9, 41.9, 41.6, 40.5, 43.2],
+    "quality_market_A":  [54.7, 51.2, 51.7, 47.2, 49.0, 50.2, 46.1, 51.5, 52.7, 50.5],
+    "price_market_B": [26.8, 30.2, 28.0, 29.3, 31.7, 29.1, 30.2, 28.0, 27.7, 30.3],
+    "quality_market_B": [35.6, 39.3, 38.3, 38.6, 40.6, 39.3, 37.6, 43.6, 42.6, 43.1],
 }
 
 TRUE_MARKET_VALUES = {
-    "Market A": {"price": 60, "quality": 80, "demand": 7},
-    "Market B": {"price": 40, "quality": 60, "demand": 4},
+    "Market A": {"price": 40, "quality": 50, "demand": 7},
+    "Market B": {"price": 30, "quality": 40, "demand": 4},
 }
 
 INITIAL_TOKENS = 30
@@ -113,7 +113,7 @@ def buy_signal():
     else:
         # For equity plan users (plan_type === 1) and no plan users (plan_type === 2)
         n = signals_this_round + 1  
-        cost = 0.1 * n * n + 0.9 * n
+        cost = 1 + (0.4 * (n - 1))
 
         cost_from_regular = cost
 
@@ -692,7 +692,7 @@ def buy_subscription():
     tokens = data.get("tokens")
     user_id = g.user.get('user', {}).get('id')
 
-    if not tokens or not isinstance(tokens, int):
+    if not tokens or not isinstance(tokens, (int,float)):
         return jsonify({"error": "Invalid number of tokens provided."}), 400
 
     # Check if user has enough tokens
@@ -700,12 +700,14 @@ def buy_subscription():
     if tokens_remaining < tokens:
         return jsonify({"error": "Insufficient tokens to purchase subscription."}), 400
 
+
     # Determine plan name based on tokens
-    plan_names = {2: 'Basic', 4: 'Standard', 6: 'Premium'}
+    plan_names = { 2.5: 'Standard', 6: 'Premium'}
     plan_name = plan_names.get(tokens, 'Custom')
 
-    plan_rewards = {'Basic': 2, "Standard": 5, "Premium": 9}
+    plan_rewards = {"Standard": 2, "Premium": 4}
     tokens_granted = plan_rewards.get(plan_name, tokens)
+
 
     subscription = ExperimentSubscriptionTokens.query.filter_by(user_id=user_id).first()
 
@@ -741,7 +743,7 @@ def buy_subscription():
         db.session.commit()
     except Exception as e:
         db.session.rollback()
-        print(f"Database error: {e}")  # Debug line
+        print(f"Database error: {e}")  
         return jsonify({"error": f"Database error: {str(e)}"}), 500
 
     return jsonify({
