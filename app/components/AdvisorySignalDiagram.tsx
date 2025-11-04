@@ -25,23 +25,19 @@ const DiagramWithCaption: React.FC<DiagramWithCaptionProps> = ({
           fill
           className="object-contain rounded-md"
         />
-      </div >
-      <div className="mt-6 text-sm text-gray-700 dark:text-gray-300 text-center max-w-2xl space-y-4 leading-relaxed">
-        <p className="font-medium text-gray-800 dark:text-gray-200">
-          The signals provided by advisory services are not perfect—they contain noise. This means the signal you receive won&rsquo;t always exactly match the true value of quality or price. However, the noise is limited and predictable. All signals have a standard deviation of 2, which reflects the typical size of the error.
+      </div>
+      <div className="text-sm max-w-2xl space-y-4 leading-relaxed">
+        <p className="text-sm text-gray-800 dark:text-gray-200">
+          If you get an advisory signal x, we can think of the true value as somewhere near x — but with decreasing likelihood the farther you go from x.
         </p>
         <div className="bg-gray-50 dark:bg-gray-800 rounded-lg p-4 border border-gray-200 dark:border-gray-700">
           <p className="font-semibold text-gray-900 dark:text-white mb-3">
-            Here&rsquo;s what that means in practice:
+            Here's what that means in practice:
           </p>
           <ul className="list-disc list-outside pl-6 text-left space-y-2 text-gray-700 dark:text-gray-300">
-            <li><span className="font-medium">±0.25 units:</span> 5% chance the signal falls within this range</li>
-            <li><span className="font-medium">±0.5 units:</span> 10% chance it&rsquo;s within this range</li>
-            <li><span className="font-medium">±1 unit:</span> 19% chance within this range</li>
-            <li><span className="font-medium">±1.5 units:</span> 33% chance within this range</li>
-            <li><span className="font-medium">±2 units:</span> 47% chance within this range</li>
-            <li><span className="font-medium">±2.5 units:</span> 60% chance within this range</li>
-            <li><span className="font-medium">±3 units:</span> 70% chance it falls within this range</li>
+            <li><span className="font-medium">68%</span>  chance the signal falls within 1 standard deviation</li>
+            <li><span className="font-medium">95%</span> chance it's within 2 standard deviations</li>
+            <li><span className="font-medium">99.7%</span> chance it's within 3 standard deviations</li>
           </ul>
         </div>
       </div>
