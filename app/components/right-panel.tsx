@@ -1,11 +1,13 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { useState, useMemo } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import React from "react";
 import DiagramWithCaption from "@/app/components/AdvisorySignalDiagram";
 import NormalDistExplanation from "./normal-distribution";
+import RightPanelSummaryStats from "./right-panel-summary-stats";
+import RightPanelSignalsPurchased from "./right-panel-signals-purchased";
 import {
   Accordion,
   AccordionContent,
@@ -45,14 +47,6 @@ interface RightPanelProps {
   planType?: number; 
   activeSubscription?: ActiveSubscription | null;
   markets?: string[]; 
-}
-
-function getDisplaySignalName(signalType: string) {
-  const s = signalType.toLowerCase();
-  if (s.includes("price") || s.includes("feature 1")) return "Feature 1";
-  if (s.includes("quality") || s.includes("feature 2")) return "Feature 2";
-  if (s.includes("demand")) return "Demand";
-  return signalType;
 }
 
 export default function RightPanel({
@@ -98,25 +92,6 @@ export default function RightPanel({
     }
   }, [tokensRemaining, isFinalRound, handleFinishSimulation]);
 
-  const groupedSignals = useMemo(() => {
-    const signalsByMarketAndType: { [market: string]: { [type: string]: Signal[] } } = {};
-
-    signals.forEach((signal) => {
-      if (!signalsByMarketAndType[signal.market]) {
-        signalsByMarketAndType[signal.market] = {};
-      }
-
-      const baseType = signal.signal_type.toLowerCase().replace(/\s+signal/i, "");
-      if (!signalsByMarketAndType[signal.market][baseType]) {
-        signalsByMarketAndType[signal.market][baseType] = [];
-      }
-
-      signalsByMarketAndType[signal.market][baseType].push(signal);
-    });
-
-    return signalsByMarketAndType;
-  }, [signals]);
-
   return (
     <div className="relative p-6 w-full h-full bg-gray-50 dark:bg-gray-800">
       {disabled && (
@@ -128,20 +103,15 @@ export default function RightPanel({
       )}
       <h2 className="text-2xl font-bold mb-6 text-gray-800 dark:text-white">Round {currentRound} Summary</h2>
 
-      <div className="mb-6 space-y-2 text-sm text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-900 p-4 rounded-lg shadow-sm">
-        <p><strong>Tokens remaining:</strong> {tokensRemaining.toFixed(2)}</p>
-        {planType === 0 && activeSubscription && (
-          <>
-            <p><strong>Active subscription:</strong> {activeSubscription.signals_per_round} signals/round x {activeSubscription.duration_rounds} rounds</p>
-            <p><strong>Remaining covered rounds:</strong> {activeSubscription.remaining_rounds}</p>
-          </>
-        )}
-        {planType === 0 && !activeSubscription && (
-          <p><strong>Subscription Tokens:</strong> {subscriptionTokens.toFixed(2)}</p>
-        )}
-        <p><strong>Rounds:</strong> {currentRound} / {totalRounds}</p>
-        <p><strong>Revenue:</strong> {totalRevenue.toFixed(2)}</p>
-      </div>
+      <RightPanelSummaryStats
+        tokensRemaining={tokensRemaining}
+        subscriptionTokens={subscriptionTokens}
+        currentRound={currentRound}
+        totalRounds={totalRounds}
+        totalRevenue={totalRevenue}
+        planType={planType}
+        activeSubscription={activeSubscription}
+      />
 
       <div>
         {isFinalRound ? (
@@ -172,46 +142,7 @@ export default function RightPanel({
         ) : null}
       </div>
 
-      <div className="mb-6 mt-6">
-        <h3 className="text-lg font-semibold mb-3 text-gray-800 dark:text-white">Signals Purchased</h3>
-
-        {signals.length > 0 ? (
-          <div className="overflow-x-auto bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700">
-            <table className="w-full text-xs border-collapse">
-              <thead>
-                <tr className="bg-gray-100 dark:bg-gray-800">
-                  <th className="border-b border-gray-200 dark:border-gray-700 px-2 py-2 text-left font-semibold">Signal</th>
-                  <th className="border-b border-gray-200 dark:border-gray-700 px-2 py-2 text-left font-semibold">Values</th>
-                </tr>
-              </thead>
-              <tbody>
-                
-                {Object.keys(groupedSignals).sort().map((market) =>
-                  Object.keys(groupedSignals[market]).sort().map((type) => {
-                    const signalsOfType = groupedSignals[market][type];
-                    const values = signalsOfType
-                      .map((s) => s.signal_value?.toFixed(2) || "N/A")
-                      .join(", ");
-
-                    return (
-                      <tr key={`${market}-${type}`} className="hover:bg-gray-50 dark:hover:bg-gray-800">
-                        <td className="border-b border-gray-100 dark:border-gray-700 px-2 py-1 capitalize">
-                          {getDisplaySignalName(type)}
-                        </td>
-                        <td className="border-b border-gray-100 dark:border-gray-700 px-2 py-1">
-                          {values}
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <p className="text-sm text-gray-500 italic bg-white dark:bg-gray-900 p-4 rounded-lg border border-gray-200 dark:border-gray-700">No signals purchased this round.</p>
-        )}
-      </div>
+      <RightPanelSignalsPurchased signals={signals} />
 
       <Accordion type="single" collapsible defaultValue="">
         <AccordionItem value="graph1">

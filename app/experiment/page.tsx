@@ -6,89 +6,14 @@ import { useRouter } from "next/navigation";
 import LeftPanel from "../components/left-panel";
 import CenterPanel from "../components/center-panel";
 import RightPanel from "../components/right-panel";
-import DiagramWithCaption from "@/app/components/AdvisorySignalDiagram";
-import NormalDistExplanation from "../components/normal-distribution";
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion" 
+import ExperimentSignalSelectionAccordion from "../components/experiment-signal-selection-accordion";
+import type { StatusResponse, SignalHistoryItem, HistoryItem } from "@/lib/experiment-types";
+import { formatHistoryForDisplay } from "@/lib/experiment-history-format";
 
 const serverUrl = process.env.NEXT_PUBLIC_SERVER_URL || "http://157.173.204.144:5001/api";
 
 const markets = ["Market 1"];
 const signals = ["Feature 1", "Feature 2"];
-
-interface HistoryItem {
-  action_type: string;
-  round: number;
-  market: string;
-  signal_type?: string;
-  signal_value?: number;
-  price?: number;
-  quality?: number;
-  price_a?: number;  // Market A price for dual launches
-  quality_a?: number;  // Market A quality for dual launches
-  price_b?: number;  // Market B price for dual launches
-  quality_b?: number;  // Market B quality for dual launches
-  revenue?: number;
-  revenue_a?: number;
-  revenue_b?: number;
-  cost?: number;
-  profit?: number;
-  market_share?: number;
-  tokens_spent: number;
-  timestamp: string;
-  equity_tokens_received?: number;
-  equity_tokens_deducted?: number;
-}
-
-interface ActiveSubscription {
-  active: boolean;
-  start_round: number;
-  duration_rounds: number;
-  signals_per_round: number;
-  remaining_rounds: number;
-  signals_used_this_round: number;
-}
-
-interface StatusResponse {
-  round: number;
-  total_rounds: number;
-  user_id: number;
-  tokens_remaining: number;
-  subscription_tokens: number;
-  equity_plan_submitted: boolean;
-  plan_type: number;
-  active_subscription?: ActiveSubscription | null;
-  signals: { signal_type: string; market: string; signal_value: number }[];
-  launch?: {
-    price: number;
-    quality: number;
-    revenue: number;
-    cost: number;
-    profit: number;
-    market_share: number;
-  };
-  history: HistoryItem[];
-}
-
-
-interface SignalHistoryItem {
-  round: number;
-  market: string;
-  signal_type: string;
-  signal_value: number;
-}
-
-// Helper to map backend signal_type keys to user-friendly names
-function getDisplaySignalName(signalTypeKey: string) {
-  if (signalTypeKey.startsWith('price')) return 'Feature 1';
-  if (signalTypeKey.startsWith('quality')) return 'Feature 2';
-  if (signalTypeKey.startsWith('demand')) return 'Demand';
-  return signalTypeKey;
-}
 
 export default function ExperimentPage() {
   const [price, setPrice] = useState<number | "">("");
@@ -403,67 +328,6 @@ export default function ExperimentPage() {
     }
   }
 
-  const formatHistoryForDisplay = (history: HistoryItem[]) => {
-  return history.map((item) => {
-    const tokensSpentStr =
-      typeof item.tokens_spent === "number" && !isNaN(item.tokens_spent)
-        ? item.tokens_spent.toFixed(2)
-        : "N/A";
-
-    switch (item.action_type) {
-      case "signal_purchase": {
-        const valueStr =
-          typeof item.signal_value === "number" && !isNaN(item.signal_value)
-            ? item.signal_value.toFixed(2)
-            : "N/A";
-        return `Round ${item.round}: Bought ${getDisplaySignalName(
-          item.signal_type || ""
-        )} signal → Value: ${valueStr} (-${tokensSpentStr} tokens)`;
-      }
-
-      case "product_launch": {
-        return `Round ${item.round}: Product Launched
-          Feature 1: ${item.price}, Feature 2: ${item.quality} → Revenue: ${
-          typeof item.revenue === "number" && !isNaN(item.revenue)
-            ? item.revenue.toFixed(2)
-            : "N/A"
-        } (-${tokensSpentStr} tokens)`;
-      }
-
-      case "equity_plan": {
-        const tokensEarned =
-          typeof item.equity_tokens_received === "number" &&
-          !isNaN(item.equity_tokens_received)
-            ? item.equity_tokens_received.toFixed(0)
-            : "N/A";
-        const tokensDeducted =
-          typeof item.equity_tokens_deducted === "number" &&
-          !isNaN(item.equity_tokens_deducted)
-            ? item.equity_tokens_deducted.toFixed(0)
-            : "0";
-        return `Round ${item.round}: Equity plan - received ${tokensEarned} tokens, will deduct ${tokensDeducted} tokens at the end`;
-      }
-
-      case "sub_purchase": {
-        const planDetails = item.signal_type?.split("_") || [];
-        const subRounds = planDetails[0] || "Unknown";
-        const subTokens = planDetails[1] || "0";
-        const planName = `${subTokens} signals/round x ${subRounds} rounds`
-        const subCost = item.tokens_spent;
-        return `Round ${item.round}: Purchased subscription plan ${planName} (-${subCost} tokens)`;
-      }
-
-      case "round_advancement": {
-        return `Round ${item.round - 1}: Advanced to next round (-${tokensSpentStr} tokens)`;
-      }
-
-      default:
-        return `Round ${item.round}: ${item.action_type}`;
-    }
-  });
-};
-
-
   const fetchStatus = useCallback(async () => {
     try {
       // Use the current status round if available, otherwise use persisted round
@@ -503,37 +367,7 @@ export default function ExperimentPage() {
               activeSubscription={status.active_subscription}
             />
           </div>
-            <div className="w-full max-w-3xl mx-auto">
-            <Accordion
-              type="single"
-              collapsible
-              defaultValue="graph2"
-              className="w-full"
-            >
-              <AccordionItem value="graph1" className="w-full">
-                <AccordionTrigger className="w-full">
-                  Normal Distribution of Advisory Signals
-                </AccordionTrigger>
-                <AccordionContent>
-                  <NormalDistExplanation />
-                </AccordionContent>
-              </AccordionItem>
-
-              <AccordionItem value="graph2" className="w-full">
-                <AccordionTrigger className="w-full">
-                  Probability Intervals Around a Given Signal (x)
-                </AccordionTrigger>
-                <AccordionContent>
-                  <DiagramWithCaption
-                    src="/images/ProbabilityofSignals.png"
-                    alt="Probability Intervals Around a Given Signal (x)"
-                    containerClassName="mb-6 w-full"
-                    wrapperClassName="w-full"
-                  />
-                </AccordionContent>
-              </AccordionItem>
-            </Accordion>
-          </div>
+            <ExperimentSignalSelectionAccordion />
         </main>
       </div>
     );
@@ -558,7 +392,7 @@ export default function ExperimentPage() {
             tokensRemaining={status.tokens_remaining}
             disabled={stage !== 'product-launch'}
             totalRevenue={status.history.filter(h => h.action_type === 'product_launch' && typeof h.revenue === 'number').reduce((sum, h) => sum + (h.revenue || 0), 0)}
-            actionsTaken={formatHistoryForDisplay(status.history)}
+            actionsTaken={formatHistoryForDisplay(status.history as HistoryItem[])}
             setLaunchOrSkipClicked={setLaunchOrSkipClicked}
             currentRound={status.round}
             onLaunchWithResponse={onLaunchWithResponse}
