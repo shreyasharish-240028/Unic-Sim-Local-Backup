@@ -3,31 +3,19 @@
 import { Button } from '@/components/ui/button';
 import SubscriptionPlan from './subscription-plan';
 import EquityPlan from './equity-plan';
+import LeftPanelTokensDisplay, { type ActiveSubscription } from './left-panel-tokens-display';
+import LeftPanelSignalHistory, { type SignalHistoryItem } from './left-panel-signal-history';
 import { useState, useEffect } from 'react';
 import React from 'react';
 import axios from 'axios';
-import { useRouter } from 'next/navigation'; 
+import { useRouter } from 'next/navigation';
 
 const MARKETS_EXPERIMENT = ['Market 1'];
 const SIGNALS_EXPERIMENT = ['Feature 1', 'Feature 2'];
 const MARKETS_SANDBOX = ['Market A', 'Market B'];
 const SIGNALS_SANDBOX = ['Price Signal', 'Quality Signal', 'Demand Signal'];
 
-interface SignalHistoryItem {
-  round: number;
-  market: string;
-  signal_type: string;
-  signal_value: number;
-}
-
-export interface ActiveSubscription {
-  active: boolean;
-  start_round: number;
-  duration_rounds: number;
-  signals_per_round: number;
-  remaining_rounds: number;
-  signals_used_this_round: number;
-}
+export type { ActiveSubscription };
 
 interface LeftPanelProps {
   userId: number;
@@ -181,31 +169,12 @@ export default function LeftPanel({
         )}
       </div>
 
-      <div className="bg-gray-100 dark:bg-gray-800 mt-12 rounded-lg p-4 space-y-2">
-        <div className="flex justify-between items-center">
-          <span className="text-gray-700 dark:text-gray-300">Tokens Remaining:</span>
-          <span className="font-semibold text-black dark:text-white">{tokensRemaining.toFixed(2)}</span>
-        </div>
-
-        {isExperiment && isSub && activeSubscription && (
-          <div className="space-y-2 pt-2 border-t border-gray-200 dark:border-gray-700">
-            <div className="flex justify-between items-center">
-              <span className="text-gray-700 dark:text-gray-300 text-sm">Active subscription:</span>
-              <span className="font-semibold text-black dark:text-white text-sm text-right">
-                {activeSubscription.signals_per_round} signals/round × {activeSubscription.duration_rounds} rounds
-              </span>
-            </div>
-            <div className="flex justify-between items-center">
-              <span className="text-gray-700 dark:text-gray-300 text-sm">Remaining rounds:</span>
-              <span className="font-semibold text-black dark:text-white">{activeSubscription.remaining_rounds}</span>
-            </div>
-            <div className="flex justify-between items-center">
-              <span className="text-gray-700 dark:text-gray-300 text-sm">Slots this round:</span>
-              <span className="font-semibold text-black dark:text-white">{Math.max(0, coveredSlots)}</span>
-            </div>
-          </div>
-        )}
-      </div>
+      <LeftPanelTokensDisplay
+        tokensRemaining={tokensRemaining}
+        isExperiment={isExperiment}
+        isSub={isSub}
+        activeSubscription={activeSubscription}
+      />
 
       <div className="space-y-4 mt-12">
         {/* Signal Header Row */}
@@ -278,48 +247,16 @@ export default function LeftPanel({
             className="w-full font-semibold text-white bg-black hover:bg-gray-700">
             Skip (No Signal)
           </Button>
-          
-          <Button 
-            onClick={handleToggleSignalHistory} 
-            disabled={disabled} 
-            variant="outline"
-            className={`w-full border ${showSignalHistory ? 'border-red-600 text-red-600' : 'border-black text-black'}`}
-          >
-            {showSignalHistory ? 'Hide Signal History' : 'Show Signal History'}
-          </Button>
+
+          <LeftPanelSignalHistory
+            show={showSignalHistory}
+            loading={loadingHistory}
+            signalHistory={signalHistory}
+            onToggle={handleToggleSignalHistory}
+            disabled={disabled}
+          />
         </div>
       </div>
-
-      {/* History Table */}
-      {showSignalHistory && (
-        <div className="mt-6 space-y-4">
-          <h3 className="text-lg font-semibold">Signal History</h3>
-          {loadingHistory ? (
-            <div className="text-center py-4 text-gray-500">Loading history...</div>
-          ) : (
-            <div className="overflow-x-auto bg-white dark:bg-gray-900 rounded-lg border">
-              <table className="w-full text-xs text-left">
-                <thead className="bg-gray-50">
-                  <tr>
-                    <th className="px-3 py-2 border-b font-semibold">Round</th>
-                    <th className="px-3 py-2 border-b font-semibold">Type</th>
-                    <th className="px-3 py-2 border-b font-semibold">Value</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {signalHistory.map((item, index) => (
-                    <tr key={index} className="hover:bg-gray-50">
-                      <td className="px-3 py-2 border-b">{item.round}</td>
-                      <td className="px-3 py-2 border-b capitalize">{item.signal_type}</td>
-                      <td className="px-3 py-2 border-b">{item.signal_value?.toFixed(2) || 'N/A'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      )}
 
       {/* Subscription Plans */}
       {isSub && !activeSubscription && (
