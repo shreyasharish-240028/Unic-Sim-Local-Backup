@@ -17,8 +17,8 @@ import {
 
 const serverUrl = process.env.NEXT_PUBLIC_SERVER_URL || "http://157.173.204.144:5001/api";
 
-const markets = ["Market A", "Market B"];
-const signals = ["Price Signal", "Quality Signal", "Demand Signal"];
+const markets = ["Market 1"];
+const signals = ["Feature 1", "Feature 2"];
 
 interface HistoryItem {
   action_type: string;
@@ -44,6 +44,15 @@ interface HistoryItem {
   equity_tokens_deducted?: number;
 }
 
+interface ActiveSubscription {
+  active: boolean;
+  start_round: number;
+  duration_rounds: number;
+  signals_per_round: number;
+  remaining_rounds: number;
+  signals_used_this_round: number;
+}
+
 interface StatusResponse {
   round: number;
   total_rounds: number;
@@ -52,6 +61,7 @@ interface StatusResponse {
   subscription_tokens: number;
   equity_plan_submitted: boolean;
   plan_type: number;
+  active_subscription?: ActiveSubscription | null;
   signals: { signal_type: string; market: string; signal_value: number }[];
   launch?: {
     price: number;
@@ -74,8 +84,8 @@ interface SignalHistoryItem {
 
 // Helper to map backend signal_type keys to user-friendly names
 function getDisplaySignalName(signalTypeKey: string) {
-  if (signalTypeKey.startsWith('price')) return 'Price';
-  if (signalTypeKey.startsWith('quality')) return 'Quality';
+  if (signalTypeKey.startsWith('price')) return 'Feature 1';
+  if (signalTypeKey.startsWith('quality')) return 'Feature 2';
   if (signalTypeKey.startsWith('demand')) return 'Demand';
   return signalTypeKey;
 }
@@ -83,7 +93,7 @@ function getDisplaySignalName(signalTypeKey: string) {
 export default function ExperimentPage() {
   const [price, setPrice] = useState<number | "">("");
   const [quality, setQuality] = useState<number | "">("");
-  const [selectedMarket, setSelectedMarket] = useState<string>("Market A");
+  const [selectedMarket, setSelectedMarket] = useState<string>("Market 1");
 
   const [feedbackMessage, setFeedbackMessage] = useState<string | undefined>(undefined);
   const [status, setStatus] = useState<StatusResponse | null>(null);
@@ -116,7 +126,7 @@ export default function ExperimentPage() {
   const [selectedSignals, setSelectedSignals] = useState<{ [market: string]: Set<string> }>(
     () => Object.fromEntries(markets.map(m => [m, new Set()]))
   );
-  const [signalPrices, setSignalPrices] = useState<{ [market: string]: { [signal: string]: number } }>(
+  const [signalPrices] = useState<{ [market: string]: { [signal: string]: number } }>(
     () => Object.fromEntries(markets.map(m => [m, Object.fromEntries(signals.map(s => [s, 1]))]))
   );
   const [signalSelectionComplete, setSignalSelectionComplete] = useState(() => {
@@ -224,36 +234,21 @@ export default function ExperimentPage() {
     });
   };
 
-  useEffect(() => {
-    setSignalPrices(() => {
-      const newPrices: { [market: string]: { [signal: string]: number } } = {};
-      // Calculate total number of selected signals across all markets
-      const totalSelected = markets.reduce((sum, market) => sum + (selectedSignals[market]?.size || 0), 0);
-      for (const market of markets) {
-        newPrices[market] = {};
-        for (const signal of signals) {
-          newPrices[market][signal] = 1 + totalSelected;
-        }
-      }
-      return newPrices;
-    });
-  }, [selectedSignals]);
 
   const handleConfirmSignals = async () => {
     if (!status) return;
     const newSignals: SignalHistoryItem[] = [];
     
     for (const market of markets) {
-      for (const signal of selectedSignals[market]) {
+      for (const signal of selectedSignals[market] || []) {
         try {
-          const signalTypeKey = `${signal.toLowerCase().replace(' signal', '')}_market_${market.split(' ')[1]}`;
-          const response = await axios.post(
+            const response = await axios.post(
             `${serverUrl}/experiment/buy-signal`,
             {
               round: status.round,
               market,
-              signal_type: signalTypeKey,
-              plan_type: status.plan_type || 0, 
+              signal_type: signal,
+              plan_type: status.plan_type,
             },
             { withCredentials: true }
           );
@@ -327,72 +322,23 @@ export default function ExperimentPage() {
     }
   };
 
-  async function onLaunch(market: string, price: number, quality: number, priceA?: number, qualityA?: number, priceB?: number, qualityB?: number) {
+  async function onLaunch(market: string, price: number, quality: number) {
     if (!status) return;
-
     try {
-      let requestData: Record<string, unknown> = {
-        round: status.round,
-        market,
-      };
-
-      // Handle dual market launch
-      if (market === "Market A and B") {
-        requestData = {
-          round: status.round,
-          market: "Market A and B",
-          price_a: priceA,
-          quality_a: qualityA,
-          price_b: priceB,
-          quality_b: qualityB,
-        };
-      } else {
-        // Single market launch
-        requestData = {
-          round: status.round,
-          market,
-          price,
-          quality,
-        };
-      }
-
-      const response = await axios.post(
-        `${serverUrl}/experiment/launch-product`,
-        requestData,
-        {
-          withCredentials: true,
-        }
-      );
-
-      // Check if there's a revenue message from the backend
-      if (response.data.message) {
-        setFeedbackMessage(response.data.message);
-      } else {
-        setFeedbackMessage("Product launched successfully!");
-      }
+      const requestData = { round: status.round, market, price, quality };
+      const response = await axios.post(`${serverUrl}/experiment/launch-product`, requestData, { withCredentials: true });
+      setFeedbackMessage(response.data.message || "Product launched successfully!");
       setHasLaunched(true);
-
-      const refreshed = await axios.get(`${serverUrl}/experiment/status?round=${status.round}`, {
-        withCredentials: true,
-      });
+      const refreshed = await axios.get(`${serverUrl}/experiment/status?round=${status.round}`, { withCredentials: true });
       setStatus(refreshed.data);
     } catch (error: unknown) {
       let errorMessage = "Launch failed.";
-      
       if (axios.isAxiosError(error) && error.response?.data?.error) {
         const backendError = error.response.data.error;
-        
-        // Handle specific error cases with user-friendly messages
         if (backendError.includes("Insufficient tokens")) {
           const required = error.response.data.required || 0;
           const available = error.response.data.available || 0;
-          let launchTypeMsg = '';
-          if (market === 'Market A and B') {
-            launchTypeMsg = 'Launching in both markets requires 8 tokens.';
-          } else {
-            launchTypeMsg = 'Launching in a single market requires 4 tokens.';
-          }
-          errorMessage = `Insufficient tokens. You need ${required} tokens but only have ${available.toFixed(2)} tokens remaining. ${launchTypeMsg}`;
+          errorMessage = `Insufficient tokens. You need ${required} tokens but only have ${available.toFixed(2)} tokens remaining. Launching requires 4 tokens.`;
         } else if (backendError.includes("already launched")) {
           errorMessage = "You have already launched a product in this round.";
         } else if (backendError.includes("required fields")) {
@@ -403,83 +349,28 @@ export default function ExperimentPage() {
       } else if (error instanceof Error) {
         errorMessage = error.message;
       }
-      
       setFeedbackMessage(errorMessage);
     }
   }
 
-  async function onLaunchWithResponse(market: string, price: number, quality: number, priceA?: number, qualityA?: number, priceB?: number, qualityB?: number) {
+  async function onLaunchWithResponse(market: string, price: number, quality: number) {
     if (!status) return { revenue: 0 };
-
     try {
-      let requestData: Record<string, unknown> = {
-        round: status.round,
-        market,
-      };
-
-      // Handle dual market launch
-      if (market === "Market A and B") {
-        requestData = {
-          round: status.round,
-          market: "Market A and B",
-          price_a: priceA,
-          quality_a: qualityA,
-          price_b: priceB,
-          quality_b: qualityB,
-        };
-      } else {
-        // Single market launch
-        requestData = {
-          round: status.round,
-          market,
-          price,
-          quality,
-        };
-      }
-
-      const response = await axios.post(
-        `${serverUrl}/experiment/launch-product`,
-        requestData,
-        {
-          withCredentials: true,
-        }
-      );
-
-      // Check if there's a revenue message from the backend
-      if (response.data.message) {
-        setFeedbackMessage(response.data.message);
-      } else {
-        setFeedbackMessage("Product launched successfully!");
-      }
+      const requestData = { round: status.round, market, price, quality };
+      const response = await axios.post(`${serverUrl}/experiment/launch-product`, requestData, { withCredentials: true });
+      setFeedbackMessage(response.data.message || "Product launched successfully!");
       setHasLaunched(true);
-
-      const refreshed = await axios.get(`${serverUrl}/experiment/status?round=${status.round}`, {
-        withCredentials: true,
-      });
+      const refreshed = await axios.get(`${serverUrl}/experiment/status?round=${status.round}`, { withCredentials: true });
       setStatus(refreshed.data);
-
-      // Return the revenue from the response
-      return { 
-        revenue: response.data.revenue || response.data.total_revenue || 0,
-        market_a_revenue: response.data.market_a_revenue || 0,
-        market_b_revenue: response.data.market_b_revenue || 0
-      };
+      return { revenue: response.data.revenue ?? response.data.total_revenue ?? 0 };
     } catch (error: unknown) {
       let errorMessage = "Launch failed.";
-      
       if (axios.isAxiosError(error) && error.response?.data?.error) {
         const backendError = error.response.data.error;
-        
         if (backendError.includes("Insufficient tokens")) {
           const required = error.response.data.required || 0;
           const available = error.response.data.available || 0;
-          let launchTypeMsg = '';
-          if (market === 'Market A and B') {
-            launchTypeMsg = 'Launching in both markets requires 8 tokens.';
-          } else {
-            launchTypeMsg = 'Launching in a single market requires 4 tokens.';
-          }
-          errorMessage = `Insufficient tokens. You need ${required} tokens but only have ${available.toFixed(2)} tokens remaining. ${launchTypeMsg}`;
+          errorMessage = `Insufficient tokens. You need ${required} tokens but only have ${available.toFixed(2)} tokens remaining.`;
         } else if (backendError.includes("already launched")) {
           errorMessage = "You have already launched a product in this round.";
         } else if (backendError.includes("required fields")) {
@@ -490,7 +381,6 @@ export default function ExperimentPage() {
       } else if (error instanceof Error) {
         errorMessage = error.message;
       }
-      
       setFeedbackMessage(errorMessage);
       return { revenue: 0 };
     }
@@ -520,7 +410,7 @@ export default function ExperimentPage() {
       setHint(null);
       setPrice("");
       setQuality("");
-      setSelectedMarket("Market A");
+      setSelectedMarket("Market 1");
       setStage('signal-selection');
       setSelectedSignals(Object.fromEntries(markets.map(m => [m, new Set()])));
       setSignalSelectionComplete(false);
@@ -557,43 +447,16 @@ export default function ExperimentPage() {
             : "N/A";
         return `Round ${item.round}: Bought ${getDisplaySignalName(
           item.signal_type || ""
-        )} signal in ${item.market} → Value: ${valueStr} (${tokensSpentStr} tokens)`;
+        )} signal → Value: ${valueStr} (-${tokensSpentStr} tokens)`;
       }
 
       case "product_launch": {
-        if (
-          item.market === "Market A and B" &&
-          item.price_a !== undefined &&
-          item.quality_a !== undefined &&
-          item.price_b !== undefined &&
-          item.quality_b !== undefined
-        ) {
-          // Dual market launch
-          return `Round ${item.round}: Product Launch
-            Market A: Price: ${item.price_a}, Quality: ${item.quality_a} → Revenue: ${
-            typeof item.revenue_a === "number" && !isNaN(item.revenue_a)
-              ? item.revenue_a.toFixed(2)
-              : "N/A"
-          }
-            Market B: Price: ${item.price_b}, Quality: ${item.quality_b} → Revenue: ${
-            typeof item.revenue_b === "number" && !isNaN(item.revenue_b)
-              ? item.revenue_b.toFixed(2)
-              : "N/A"
-          }
-            Total Revenue: ${
-              typeof item.revenue === "number" && !isNaN(item.revenue)
-                ? item.revenue.toFixed(2)
-                : "N/A"
-            } (Tokens spent: ${tokensSpentStr})`;
-                  } else {
-                    // Single market launch
-                    return `Round ${item.round}: Product Launch
-            ${item.market}: Price: ${item.price}, Quality: ${item.quality} → Revenue: ${
-            typeof item.revenue === "number" && !isNaN(item.revenue)
-              ? item.revenue.toFixed(2)
-              : "N/A"
-          } (Tokens spent: ${tokensSpentStr})`;
-        }
+        return `Round ${item.round}: Product Launched
+          Feature 1: ${item.price}, Feature 2: ${item.quality} → Revenue: ${
+          typeof item.revenue === "number" && !isNaN(item.revenue)
+            ? item.revenue.toFixed(2)
+            : "N/A"
+        } (-${tokensSpentStr} tokens)`;
       }
 
       case "equity_plan": {
@@ -612,14 +475,15 @@ export default function ExperimentPage() {
 
       case "sub_purchase": {
         const planDetails = item.signal_type?.split("_") || [];
-        const planName = planDetails[0] || "Unknown";
-        const tokens = planDetails[1] || "0";
-        const sub_cost = item.tokens_spent
-        return `Round ${item.round}: Purchased ${planName} plan for ${sub_cost} tokens, received ${tokens} subscription tokens`;
+        const subRounds = planDetails[0] || "Unknown";
+        const subTokens = planDetails[1] || "0";
+        const planName = `${subTokens} signals/round x ${subRounds} rounds`
+        const subCost = item.tokens_spent;
+        return `Round ${item.round}: Purchased subscription plan ${planName} (-${subCost} tokens)`;
       }
 
       case "round_advancement": {
-        return `Round ${item.round - 1}: Advanced to next round (${tokensSpentStr} tokens)`;
+        return `Round ${item.round - 1}: Advanced to next round (-${tokensSpentStr} tokens)`;
       }
 
       default:
@@ -653,6 +517,7 @@ export default function ExperimentPage() {
           <div className="w-full lg:w-1/2">
             <LeftPanel
               userId={status.user_id}
+              planType={status.plan_type}
               onSignalToggle={handleSignalToggle}
               selectedSignals={selectedSignals}
               signalPrices={signalPrices}
@@ -660,13 +525,12 @@ export default function ExperimentPage() {
               onSkipSignals={handleSkipSignals}
               disabled={false}
               hint={hint}
-              onEquityPlanSubmit={handleEquityPlanSubmit}
               onSubscriptionBought={fetchStatus}
               tokensRemaining={status.tokens_remaining}
               subscriptionTokens={status.subscription_tokens}
               round={status.round}
-              equityPlanSubmitted={equityPlanSubmitted}
               endpoint="experiment"
+              activeSubscription={status.active_subscription}
             />
           </div>
             <div className="w-full max-w-3xl mx-auto">
@@ -749,6 +613,9 @@ export default function ExperimentPage() {
             totalRevenue={status.history.filter(h => h.action_type === 'product_launch' && typeof h.revenue === 'number').reduce((sum, h) => sum + (h.revenue || 0), 0)}
             summaryRoute="/experiment-summary"
             launchOrSkipClicked={launchOrSkipClicked}
+            planType={status.plan_type}
+            activeSubscription={status.active_subscription}
+            markets={markets}
           />
         </div>
       </main>
