@@ -246,6 +246,18 @@ class ExperimentSubscriptionTokens(db.Model):
     subscription_tokens = db.Column(db.Float, nullable=False)
     submitted_at = db.Column(db.DateTime, default=datetime.utcnow)
 
+
+class ExperimentActiveSubscription(db.Model):
+    __tablename__ = 'experiment_active_subscription'
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, nullable=False)
+    start_round = db.Column(db.Integer, nullable=False)
+    duration_rounds = db.Column(db.Integer, nullable=False)
+    signals_per_round = db.Column(db.Integer, nullable=False)
+    tokens_paid = db.Column(db.Float, nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
 class ExperimentEquityPlan(db.Model):
     __tablename__ = 'experiment_equity_plan'
 
