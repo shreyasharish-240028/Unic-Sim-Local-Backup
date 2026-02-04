@@ -1,44 +1,33 @@
 from flask import Blueprint, request, jsonify, g
-from models import db, ExperimentSignal, ExperimentLaunch, ExperimentHistory, ExperimentEquityPlan, ExperimentSubscriptionTokens, ExperimentActiveSubscription, QuizCompletion, ExperimentSummary
+from models import (db, ExperimentSignal, ExperimentLaunch, ExperimentHistory, 
+                    ExperimentEquityPlan, ExperimentSubscriptionTokens, ExperimentActiveSubscription, 
+                    QuizCompletion, ExperimentSummary)
 import numpy as np
 from datetime import datetime
 from auth_utils import token_required
+from constants.experiment_constants import (
+    FIXED_SIGNALS,
+    TRUE_MARKET_VALUES,
+    PLAN_TYPE_SUB,
+    SUBSCRIPTION_PLANS,
+    INITIAL_TOKENS,
+    TOTAL_ROUNDS,
+)
 
 experiment_bp = Blueprint('experiment', __name__)
 
-FIXED_SIGNALS = {
-    "price_market_1": [41.7, 39.0, 40.7, 41.9, 37.6, 39.5, 41.2, 41.1, 39.8, 43.5, 41.6, 40.9],
-    "quality_market_1": [51.1, 51.4, 52.8, 46.9, 49.4, 48.9, 50.1, 49.1, 50.1, 52.8, 51.4, 49.8],
-}
-
-TRUE_MARKET_VALUES = {
-    "Market 1": {"price": 40, "quality": 50, "demand": 8},
-}
-
-PLAN_TYPE_SUB = 0
-PLAN_TYPE_PPS = 1
-
-
-SUBSCRIPTION_PLANS = [
-    # 1 signal per round
-    {"id": "2_1", "duration_rounds": 2, "signals_per_round": 1, "price": 1.9},
-    {"id": "4_1", "duration_rounds": 4, "signals_per_round": 1, "price": 3.6},
-    {"id": "6_1", "duration_rounds": 6, "signals_per_round": 1, "price": 4.8},
-    # 2 signals per round
-    {"id": "2_2", "duration_rounds": 2, "signals_per_round": 2, "price": 3.8},
-    {"id": "4_2", "duration_rounds": 4, "signals_per_round": 2, "price": 7.2},
-    {"id": "6_2", "duration_rounds": 6, "signals_per_round": 2, "price": 9.6},
-]
-
-INITIAL_TOKENS = 30
-TOTAL_ROUNDS = 12
-
 def calculate_remaining_tokens(user_id: int) -> int:
 
+    """
+        Called every time tokens are spent or received to calculate the number of tokens remaining.
+    """
+
+    #Get tokens spent on signal purchases
     total_tokens_used_signals = db.session.query(db.func.sum(ExperimentSignal.cost)).filter_by(
         user_id=user_id
     ).scalar() or 0
     
+    # Get tokens spent on product launches
     total_tokens_used_launches = db.session.query(db.func.sum(ExperimentHistory.tokens_spent)).filter_by(
         user_id=user_id,
         action_type='product_launch'
@@ -71,27 +60,17 @@ def calculate_remaining_tokens(user_id: int) -> int:
     total_tokens_available = INITIAL_TOKENS + equity_tokens + total_revenue_earned
     return max(float(total_tokens_available) - float(total_tokens_used), 0.00)
 
-
-def _get_active_subscription(user_id: int, current_round: int):
-    """Return active subscription covering current_round, or None."""
-    sub = ExperimentActiveSubscription.query.filter_by(user_id=user_id).order_by(
-        ExperimentActiveSubscription.created_at.desc()
-    ).first()
-    if not sub:
-        return None
-    end_round = sub.start_round + sub.duration_rounds - 1
-    if sub.start_round <= current_round <= end_round:
-        return sub
-    return None
-
-
 @experiment_bp.route("/api/experiment/buy-signal", methods=["POST"])
 @token_required
 def buy_signal():
-    """Handle a request to purchase a signal for a given round and market."""
 
+    """
+    Handles signal purchase
+    """
+    # Get data from frontend: what signals does the user want to buy?
     data = request.get_json()
 
+    # Unpack information from data
     round_num = data.get("round")
     market = data.get("market")
     signal_type_raw = data.get("signal_type")
@@ -107,11 +86,10 @@ def buy_signal():
     if plan_type is None:
         plan_type = int(user_id) % 2  # 0 = SUB, 1 = PPS
 
+    # Signal names have been renamed. Mapping new names used in frontend to old names used in backend
     SIGNAL_LABEL_TO_ID = {
         "Feature 1": "price",
         "Feature 2": "quality",
-        "Price Signal": "price",
-        "Quality Signal": "quality",
     }
 
     signal_id = SIGNAL_LABEL_TO_ID.get(signal_type_raw, signal_type_raw)
@@ -119,7 +97,7 @@ def buy_signal():
     # Normalize market into key ("Market 1" → "market_1")
     market_key = market.lower().replace(" ", "_")
 
-    fixed_signal_key = f"{signal_id}_{market_key}"
+    fixed_signal_key = f"{signal_id}_{market_key}" #feature_1_market_1
 
     signals_this_round = ExperimentSignal.query.filter_by(
         user_id=user_id,
@@ -127,24 +105,27 @@ def buy_signal():
     ).count()
 
     tokens_remaining = calculate_remaining_tokens(user_id)
-
     cost = 1.0
-    cost_from_regular = cost
+    
 
     if plan_type == PLAN_TYPE_SUB:
         active = _get_active_subscription(user_id, round_num)
+
+        # No cost for signals covered by subscription plan
         if active and signals_this_round < active.signals_per_round:
             cost = 0.0
-            cost_from_regular = 0.0
+        
+        # Pay-per-signal if signal is not covered by subscription plan
         else:
             if tokens_remaining < 1:
                 return jsonify({
                     "error": "Insufficient tokens.",
-                    "required": 1,
+                    "required": cost,
                     "available": tokens_remaining
                 }), 400
     else:
 
+        # Pay-per-signal
         if tokens_remaining < cost:
             return jsonify({
                 "error": "Insufficient tokens.",
@@ -156,6 +137,7 @@ def buy_signal():
     if not fixed_values or round_num < 1 or round_num > TOTAL_ROUNDS:
         return jsonify({"error": "Invalid signal type or round."}), 400
 
+    # Get signal value
     signal_value = fixed_values[round_num - 1]
 
     new_signal = ExperimentSignal(
@@ -164,7 +146,7 @@ def buy_signal():
         market=market,
         signal_type=signal_id,  
         signal_value=signal_value,
-        cost=cost_from_regular,
+        cost=cost,
         timestamp=datetime.utcnow()
     )
     db.session.add(new_signal)
@@ -189,18 +171,24 @@ def buy_signal():
 
     return jsonify({
         "signal_value": signal_value,
-        "tokens_remaining": tokens_remaining - cost_from_regular,
+        "tokens_remaining": tokens_remaining - cost,
         "cost": cost
     })
 
 @experiment_bp.route("/api/experiment/launch-product", methods=["POST"])
 @token_required
 def launch_product():
+
+    """
+    Handles product launch
+    """
+
+    # Get data from frontend
     data = request.get_json()
     round_num = data.get("round")
     market = data.get("market")
-    price = data.get("price")
-    quality = data.get("quality")
+    price = data.get("price") # Now called feature 1
+    quality = data.get("quality") # Now called feature 2
 
     user_id = g.user.get('user', {}).get('id')
     if not user_id:
@@ -221,6 +209,7 @@ def launch_product():
     tokens_remaining = calculate_remaining_tokens(user_id)
     launch_cost = 3.0
 
+    # Verify user has enough tokens to launch product
     if tokens_remaining < launch_cost:
         return jsonify({
             "error": "Insufficient tokens to launch.",
@@ -232,16 +221,19 @@ def launch_product():
     if not true_vals:
         return jsonify({"error": "Invalid market."}), 400
 
+    # Get actual/ideal values
     demand = true_vals["demand"]
     idealprice = true_vals["price"]
     idealquality = true_vals["quality"]
-    # revenue = float(demand * np.exp(-0.05 * (price - idealprice) ** 2) * np.exp(-0.05 * (quality - idealquality) ** 2)) OLD FORMULA   
+
+    # Calculate revenue
     revenue = float(demand * np.exp(-1 * ((price - idealprice) ** 2 + (quality - idealquality) ** 2)))
 
-    cost = launch_cost
+    # Profit and Market Share were introduced in the 1st UnicSim doc
+    # Assigned to 0 because formula has not be finialized by the team
     profit = 0
     market_share = 0
-
+    
     revenue_message = None
     if revenue < 0.01:
         revenue_message = "Product configuration too far from ideal. Revenue too small."
@@ -254,7 +246,7 @@ def launch_product():
         price=price,
         quality=quality,
         revenue=revenue,
-        cost=cost,
+        cost=launch_cost,
         profit=profit,
         market_share=market_share,
         timestamp=datetime.utcnow()
@@ -269,7 +261,7 @@ def launch_product():
         price=price,
         quality=quality,
         revenue=revenue,
-        cost=cost,
+        cost=launch_cost,
         profit=profit,
         market_share=market_share,
         tokens_spent=launch_cost,
@@ -284,9 +276,9 @@ def launch_product():
         return jsonify({"error": f"Database error: {str(e)}"}), 500
 
     response_data = {
-        "results": [{"market": market, "revenue": revenue, "cost": cost}],
+        "results": [{"market": market, "revenue": revenue, "cost": launch_cost}],
         "total_revenue": revenue,
-        "total_cost": cost,
+        "total_cost": launch_cost,
         "revenue": revenue
     }
     if revenue_message:
@@ -296,6 +288,10 @@ def launch_product():
 @experiment_bp.route("/api/experiment/status", methods=["GET"])
 @token_required
 def experiment_status():
+
+    """
+    Query database and get all data at a specific round
+    """
     user_id = g.user.get('user', {}).get('id')
     if not user_id:
         return jsonify({"error": "User ID not found."}), 400
@@ -469,6 +465,9 @@ def equity_plan():
 @experiment_bp.route("/api/experiment/summary", methods=["GET"])
 @token_required
 def experiment_summary():
+    """
+    Calculate the result of the experiment
+    """
     user_id = g.user.get('user', {}).get('id')
     if not user_id:
         return jsonify({"error": "User ID not found."}), 400
@@ -565,12 +564,15 @@ def experiment_summary():
         }
     })
 
-
-
 @experiment_bp.route("/api/experiment/buy-subscription", methods=["POST"])
 @token_required
 def buy_subscription():
-    """Purchase a subscription plan. 6 options: (2|4|6) rounds x (1|2) signals/round. Locked for duration."""
+
+    """
+    Purchase a subscription plan. 6 options: (2,4,6) rounds x (1,2) signals/round. Locked for duration.
+    """
+
+    # Get data from frontend
     data = request.get_json()
     plan_id = data.get("plan_id")  # "2_1", "4_2", "6_1"
     user_id = g.user.get('user', {}).get('id')
@@ -630,15 +632,42 @@ def buy_subscription():
         "start_round": current_round,
     }), 200
 
+def _get_active_subscription(user_id: int, current_round: int):
+
+    """
+    Return active subscription covering current_round, or None.
+    """
+
+    sub = ExperimentActiveSubscription.query.filter_by(user_id=user_id).order_by(
+        ExperimentActiveSubscription.created_at.desc()
+    ).first()
+
+    if not sub:
+        return None
+    
+    end_round = sub.start_round + sub.duration_rounds - 1
+
+    if sub.start_round <= current_round <= end_round:
+        return sub
+    
+    return None
+
 @experiment_bp.route("/api/experiment/subscription-plans", methods=["GET"])
 def get_subscription_plans():
-    """Return the 6 subscription plan options."""
-    return jsonify({"plans": SUBSCRIPTION_PLANS}), 200
 
+    """
+    Return the 6 subscription plan options.
+    """
+
+    return jsonify({"plans": SUBSCRIPTION_PLANS}), 200
 
 @experiment_bp.route("/api/experiment/mark-completion", methods=["POST"])
 @token_required
 def mark_experiment_completion():
+
+    """
+    Mark the user has completed the experiment to lock them out from retrying
+    """
     user_id = g.user.get('user', {}).get('id')
     
     # Check if already completed
@@ -660,7 +689,6 @@ def mark_experiment_completion():
         db.session.commit()
     except Exception as e:
         db.session.rollback()
-        print(f"Database error: {e}")  # Debug line
         return jsonify({"error": f"Database error: {str(e)}"}), 500
     
     return jsonify({"message": "Experiment marked as completed"}), 200
@@ -668,6 +696,10 @@ def mark_experiment_completion():
 @experiment_bp.route("/api/experiment/signal-history", methods=["GET"])
 @token_required
 def get_signal_history():
+
+    """
+    Query database and return all signals purchased to display on frontend - right-panel
+    """
     user_id = g.user.get('user', {}).get('id')
     if not user_id:
         return jsonify({"error": "User ID not found in context."}), 400
@@ -701,6 +733,11 @@ def get_signal_history():
 @experiment_bp.route("/api/experiment/check-completion", methods=["GET"])
 @token_required
 def check_experiment_completion():
+
+    """
+    Lock user out from retrying experiment
+    """
+
     user_id = g.user.get('user', {}).get('id')
     
     completion = QuizCompletion.query.filter_by(
@@ -713,6 +750,10 @@ def check_experiment_completion():
 @experiment_bp.route("/api/experiment/advance-round", methods=["POST"])
 @token_required
 def advance_round():
+
+    """
+    Handle round advacement - deduct 3 tokens
+    """
     user_id = g.user.get('user', {}).get('id')
     if not user_id:
         return jsonify({"error": "User ID not found."}), 400
@@ -760,6 +801,10 @@ def advance_round():
 @experiment_bp.route("/api/experiment/delete-user-data", methods=["DELETE"])
 @token_required
 def delete_user_data():
+    """
+    Delete all data related to the user to allow retrying for testing. 
+    MUST BE REMOVED BEFORE FINAL RELEASE!
+    """
     print("DELETE /api/experiment/delete-user-data endpoint called")
     user_id = g.user.get('user', {}).get('id')
     print(f"User ID: {user_id}")
