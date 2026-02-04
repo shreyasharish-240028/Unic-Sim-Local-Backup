@@ -30,7 +30,6 @@ export default function CenterPanelConfirmLaunchDialog({
   onOpenChange,
   onConfirm,
   launchDescription,
-  canLaunch,
   disabled = false,
   trigger,
 }: CenterPanelConfirmLaunchDialogProps) {
