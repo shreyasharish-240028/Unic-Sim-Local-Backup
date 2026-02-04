@@ -8,8 +8,8 @@ const serverUrl = process.env.NEXT_PUBLIC_SERVER_URL || "http://157.173.204.144:
 
 // Helper to map backend signal_type keys
 function getDisplaySignalName(signalTypeKey: string) {
-  if (signalTypeKey.startsWith('price')) return 'Price';
-  if (signalTypeKey.startsWith('quality')) return 'Quality';
+  if (signalTypeKey.startsWith('price')) return 'Feature 1';
+  if (signalTypeKey.startsWith('quality')) return 'Feature 2';
   if (signalTypeKey.startsWith('demand')) return 'Demand';
   return signalTypeKey;
 }
@@ -198,7 +198,7 @@ export default function ExperimentSummaryPage() {
                     return Object.entries(marketSignals).map(([market, signalCounts]) => (
                       <div key={market} className="space-y-1">
                         <div className="font-medium text-sm text-gray-700 dark:text-gray-300">
-                          Market {market}
+                          {market}
                         </div>
                         {Object.entries(signalCounts).map(([signalType, count]) => (
                           <div
@@ -244,7 +244,7 @@ export default function ExperimentSummaryPage() {
                 </div>
               </div>
 
-              {(planType === 0 || planType === 1) && (
+              {/* {(planType === 0 || planType === 1) && (
                 <div>
                   <h3 className="text-lg font-medium mb-3">Token Earnings</h3>
                   <div className="space-y-2">
@@ -261,13 +261,13 @@ export default function ExperimentSummaryPage() {
                     )}
                   </div>
                 </div>
-              )}
+              )} */}
             </div>
           </div>
 
 
           {/* Equity Plan (for planType 1) */}
-          {planType === 1 && summary.tokens_deducted_from_equity > 0 && (
+          {/* {planType === 1 && summary.tokens_deducted_from_equity > 0 && (
             <div className="bg-gray-100 dark:bg-gray-900 rounded-lg p-6 mb-8">
               <h2 className="text-2xl font-semibold mb-4">Equity Plan Details</h2>
               <div className="space-y-3">
@@ -283,7 +283,7 @@ export default function ExperimentSummaryPage() {
                 </div>
               </div>
             </div>
-          )}
+          )} */}
 
           {/* Navigation UNCOMMENT LATER!!!!*/}
           {/* <div className="text-center">
