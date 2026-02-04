@@ -13,8 +13,6 @@ import {
 } from "@/components/ui/dialog";
 import MarketShareFormula from "@/app/components/MarketShareFormula";
 
-const markets = ["Market 1"];
-
 interface CenterPanelProps {
   price: number | "";
   quality: number | "";
@@ -40,7 +38,6 @@ export default function CenterPanel({
   setPrice,
   setQuality,
   selectedMarket,
-  setSelectedMarket,
   onLaunch,
   hasLaunched,
   feedbackMessage,

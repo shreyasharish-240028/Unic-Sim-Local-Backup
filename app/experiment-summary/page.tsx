@@ -144,10 +144,6 @@ export default function ExperimentSummaryPage() {
     );
   }
 
-  // Determine plan type based on user_id % 3
-  // 0 = subscription, 1 = equity, 2 = no plan
-  const planType = summary.user_id % 3;
-
   return (
     <div className="min-h-screen bg-white dark:bg-black text-gray-900 dark:text-white">
       <div className="container mx-auto px-4 py-8">

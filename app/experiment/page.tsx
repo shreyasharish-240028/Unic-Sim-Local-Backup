@@ -132,7 +132,7 @@ export default function ExperimentPage() {
   const [signalSelectionComplete, setSignalSelectionComplete] = useState(() => {
     return getPersistedState().stage === 'product-launch';
   });
-  const [equityPlanSubmitted, setEquityPlanSubmitted] = useState<boolean>(false);
+  
 
   // Fetch signal history
   const fetchSignalHistory = useCallback(async () => {
@@ -199,8 +199,8 @@ export default function ExperimentPage() {
         setStatus(res.data);
         setHasLaunched(!!res.data.launch);
         setFeedbackMessage(undefined);
-        // Set equity plan submission status from backend
-        setEquityPlanSubmitted(res.data.equity_plan_submitted);
+        
+        
       })
       .catch((err) => {
         console.error("Initial status error:", err);
@@ -212,8 +212,8 @@ export default function ExperimentPage() {
               setStatus(res.data);
               setHasLaunched(!!res.data.launch);
               setFeedbackMessage(undefined);
-              // Set equity plan submission status from backend
-              setEquityPlanSubmitted(res.data.equity_plan_submitted);
+              
+              
             })
             .catch((fallbackErr) => console.error("Fallback status error:", fallbackErr));
         }
@@ -292,35 +292,6 @@ export default function ExperimentPage() {
     }
   };
 
-  const handleEquityPlanSubmit = async (data: { tokensReceived: number; tokensDeducted: number }) => {
-    try {
-      // The equity plan component already made the POST request, so we just need to update the UI
-      setHint(`Equity plan submitted: You received ${data.tokensReceived} tokens.`);
-
-      // Refresh status to update token count
-      const refreshed = await axios.get(`${serverUrl}/experiment/status?round=${status?.round || 1}`, {
-        withCredentials: true,
-      });
-      setStatus(refreshed.data);
-      setEquityPlanSubmitted(true);
-    } catch (error: unknown) {
-      console.error("Equity plan error:", error);
-      let errorMessage = "Failed to submit equity plan.";
-      
-      if (axios.isAxiosError(error) && error.response?.data?.error) {
-        const backendError = error.response.data.error;
-        if (backendError.includes("already submitted")) {
-          errorMessage = "You have already submitted an equity plan.";
-        } else {
-          errorMessage = backendError;
-        }
-      } else if (error instanceof Error) {
-        errorMessage = error.message;
-      }
-      
-      setHint(errorMessage);
-    }
-  };
 
   async function onLaunch(market: string, price: number, quality: number) {
     if (!status) return;
@@ -501,7 +472,6 @@ export default function ExperimentPage() {
       setStatus(response.data);
       setHasLaunched(!!response.data.launch);
       setFeedbackMessage(undefined);
-      setEquityPlanSubmitted(response.data.equity_plan_submitted);
     } catch (error: unknown) {
       console.error("Error fetching experiment status:", error);
     }
