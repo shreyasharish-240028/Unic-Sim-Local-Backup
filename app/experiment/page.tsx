@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import LeftPanel from "../components/left-panel";
 import CenterPanel from "../components/center-panel";
 import RightPanel from "../components/right-panel";
-import ExperimentSignalSelectionAccordion from "../components/experiment-signal-selection-accordion";
+import ExperimentSignalSelectionAccordion from "../components/experiment-advisory-signal-accordion";
 import type { StatusResponse, SignalHistoryItem, HistoryItem } from "@/lib/experiment-types";
 import { formatHistoryForDisplay } from "@/lib/experiment-history-format";
 
