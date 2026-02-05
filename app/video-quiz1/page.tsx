@@ -150,7 +150,7 @@ export default function VidQuiz(){
                 </h2>
                 <div className="space-y-2 text-sm">
                     {transcript.length === 0 &&(
-                        <p className="text-grey-350 italic text-center"> Loading Transcript</p>
+                        <p className="text-grey-350 italic text-center"> Loading Transcript...</p>
                     )}
 
                     {transcript.map((line, index) => (
