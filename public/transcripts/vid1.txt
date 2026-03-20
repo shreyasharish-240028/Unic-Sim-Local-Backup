@@ -1,0 +1,25 @@
+0:00: Welcome to UnixM Startups Simulator.
+0:03: In this experiment, you're a founder of a startup trying to launch a successful product.
+0:08: You'll navigate uncertainty, manage limited resources, and make critical decisions that shape your success.
+0:15: Let's begin.
+0:16: The product your startup is preparing to launch wireless earbuds.
+0:21: The market.
+0:22: You face a market with unknown market preferences for feature 1 and feature 2 of your product.
+0:28: You may launch in this market and right before launch you must choose the performance level of each feature, which is represented as a numerical value.
+0:37: Your choices matter.
+0:38: A wrong strategy for choosing the performance level of the features that do not fit the market can reduce your market share and revenue.
+0:46: There are no displayed right answers here.
+0:48: Your outcome depends on your strategy.
+0:51: Revenue and profit.
+0:53: Expected revenue in the market equals its size multiplied by a factor that depends on market demand, which is how close your choices are to the market preference.
+1:03: Closer choices increase the factor and raise expected revenue in that market.
+1:08: Farther choices reduce it.
+1:10: A misaligned choice means you capture less of the total market size, which lowers profit.
+1:16: Incentives and neutrality.
+1:18: Your total profit is calculated in USD at the end of the experiment.
+1:23: The instructions are neutral, we explain the environment and rules, but we do not recommend strategies.
+1:29: Your choices are up to you.
+1:31: Across 12 periods, your goal is constant, maximizing your total profit.
+1:37: Because the market size is known, capturing a larger share in the market raises the expected revenue and in turn profit.
+1:45: Next we'll show the interface you will use, then we will explain plans and costs, the idea of noisy signals, and your common starting beliefs at the first period.
+1:55: Please continue when ready.

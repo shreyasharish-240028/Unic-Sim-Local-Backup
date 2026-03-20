@@ -70,6 +70,18 @@ export default function LeftPanel({
   const signals = signalsProp ?? (isExperiment ? SIGNALS_EXPERIMENT : SIGNALS_SANDBOX);
   const planType = planTypeProp ?? (userId % 3);
   const isSub = planType === 0;
+//Updated code for One Signal per round plan & Purchase Signal to Get Signal button
+  const isOneSignalPlan =
+    isExperiment &&
+    isSub &&
+    activeSubscription?.signals_per_round === 1;
+// UPDATED: detect TWO-signal plan
+  const isTwoSignalPlan =
+    isExperiment &&
+    isSub &&
+    activeSubscription?.signals_per_round === 2; // UPDATED: Two-signal plan detection
+
+
   const coveredSlots = activeSubscription ? activeSubscription.signals_per_round - activeSubscription.signals_used_this_round : 0;
 
   const serverUrl = process.env.NEXT_PUBLIC_SERVER_URL || 'http://157.173.204.144:5001/api';
@@ -77,6 +89,9 @@ export default function LeftPanel({
   const getSignalKey = (market: string, signal: string) => `${market}|||${signal}`;
 
   const handleSignalToggle = (market: string, signal: string) => {
+    // UPDATED: disable manual selection for TWO-signal plan
+    if (isTwoSignalPlan) return; // UPDATED: auto-receive signals — no selection allowed
+
     const key = getSignalKey(market, signal);
     const isSelected = selectedSignals[market]?.has(signal);
     if (isSelected) {
@@ -192,8 +207,13 @@ export default function LeftPanel({
             {signals.map(signal => {
               const key = getSignalKey(market, signal);
               const isSelected = selectedSignals[market]?.has(signal);
+              //canSelect - whether the user is allowed to select this signal
               const canSelect = !(disabled || 
+                //Once 1 signal is selected, block selecting any other signal
+                (isOneSignalPlan && !isSelected && selectionOrder.length >= 1) ||
+                //Existing Experiment + Subscription logic
                 (isExperiment && isSub && activeSubscription && !isSelected && selectionOrder.length >= coveredSlots && tokensRemaining < 1) || 
+                //Existing sandbox + subscription logic
                 (!isExperiment && isSub && !isSelected && selectionOrder.length >= subscriptionTokens));
               
               return (
@@ -228,25 +248,36 @@ export default function LeftPanel({
         <div className="flex flex-col space-y-2 mt-8">
           <Button 
             onClick={handleConfirmClick} 
-            disabled={disabled || totalCost > totalAvailableTokens || isPurchasedThisRound} 
+            disabled={
+              disabled || 
+              totalCost > totalAvailableTokens || 
+              isPurchasedThisRound ||
+            (isOneSignalPlan && selectionOrder.length !== 1) ||
+            isTwoSignalPlan
+          } 
             className="w-full font-semibold text-white bg-black hover:bg-gray-700"
           >
             {isPurchasedThisRound
               ? 'Purchased'
               : totalCost > totalAvailableTokens
                 ? 'Insufficient tokens'
+                : isOneSignalPlan
+                 ? 'Get Signal'
                 : totalCost > 0
                   ? `Purchase Signals ($${totalCost.toFixed(2)})`
                   : 'Purchase Signals'
             }
           </Button>
-
+          {/*//Remove the “Skip (No Signal)” button, and participants should not be able to skip the round without selecting one signal. */}
+          {!isOneSignalPlan && !isTwoSignalPlan && (
           <Button
             onClick={onSkipSignals}
             disabled={disabled || isPurchasedThisRound}
             className="w-full font-semibold text-white bg-black hover:bg-gray-700">
             Skip (No Signal)
           </Button>
+          )}
+          
 
           <LeftPanelSignalHistory
             show={showSignalHistory}
