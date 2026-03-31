@@ -1,36 +1,25 @@
-00:00: Welcome to Unixam, Startup simulator. 
-00:03: In this experiment, you're a founder of a startup trying to launch a successful product. 
-00:08: You'll navigate uncertainty, manage limited resources, and make critical decisions that shape your success. 
-00:15: Let's begin. 
-00:16: The product your startup is preparing to launch wireless earbuds. 
-00:21: Two markets. 
-00:23: Your product is offered in 2 markets with known market sizes. 
-00:27: Market A is 7 million and Market B is 4 million. 
-00:31: These sizes are fixed and known. 
-00:34: In each period, you choose price and quality. 
-00:37: These choices influence both markets. 
-00:40: Each market can react differently to your price and quality. 
-00:44: There is no displayed right answer. 
-00:46: Your results depend on your decisions. 
-00:49: The same rule applies in both markets. 
-00:51: Preferences may differ, but best price and quality are not displayed. 
-00:56: Your task is to decide them. 
-00:58: Your choices matter. 
-01:00: A price or a quality that does not fit the market can reduce your market share and profit. 
-01:05: There is no displayed right answer here. 
-01:08: Your outcomes depend on your decisions. 
-01:10: Revenue and profit. 
-01:12: Expected revenue in each market equals its size multiplied by a factor that depends on market demand, which is how close your price and quality are to that market preference. 
-01:23: Closer choices increase the factor and raise expected revenue in that market. 
-01:29: Farther choices reduce it. 
-01:30: A misaligned choice means you capture less of the total market size, which lowers profit. 
-01:37: Incentives and neutrality. 
-01:39: Your total profit is paid in USD at the end of the experiment. 
-01:43: The instructions are neutral. 
-01:45: We explain the environment and the rules, but we do not recommend strategies. 
-01:50: Your choices are up to you. 
-01:52: Across 10 periods, your goal is constant, maximizing total profit. 
-01:57: Because market sizes are known, capturing a larger share in each market raises expected revenue and in turn profit. 
-02:05: Next, we will show the interface you will use. 
-02:08: Then, we will explain plans and costs, the idea of noisy signals, a short practice and your common starting beliefs at one. 
-02:17: Please continue when ready. 
+0:00: Welcome to UnixM Startups Simulator.
+0:03: In this experiment, you're a founder of a startup trying to launch a successful product.
+0:08: You'll navigate uncertainty, manage limited resources, and make critical decisions that shape your success.
+0:15: Let's begin.
+0:16: The product your startup is preparing to launch wireless earbuds.
+0:21: The market.
+0:22: You face a market with unknown market preferences for feature 1 and feature 2 of your product.
+0:28: You may launch in this market and right before launch you must choose the performance level of each feature, which is represented as a numerical value.
+0:37: Your choices matter.
+0:38: A wrong strategy for choosing the performance level of the features that do not fit the market can reduce your market share and revenue.
+0:46: There are no displayed right answers here.
+0:48: Your outcome depends on your strategy.
+0:51: Revenue and profit.
+0:53: Expected revenue in the market equals its size multiplied by a factor that depends on market demand, which is how close your choices are to the market preference.
+1:03: Closer choices increase the factor and raise expected revenue in that market.
+1:08: Farther choices reduce it.
+1:10: A misaligned choice means you capture less of the total market size, which lowers profit.
+1:16: Incentives and neutrality.
+1:18: Your total profit is calculated in USD at the end of the experiment.
+1:23: The instructions are neutral, we explain the environment and rules, but we do not recommend strategies.
+1:29: Your choices are up to you.
+1:31: Across 12 periods, your goal is constant, maximizing your total profit.
+1:37: Because the market size is known, capturing a larger share in the market raises the expected revenue and in turn profit.
+1:45: Next we'll show the interface you will use, then we will explain plans and costs, the idea of noisy signals, and your common starting beliefs at the first period.
+1:55: Please continue when ready.

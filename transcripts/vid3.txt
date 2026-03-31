@@ -1,0 +1,43 @@
+0:00: Revenue function.
+0:01: Now let's explain how your revenue is calculated in each round.
+0:05: Your revenue depends on how close your chosen feature levels are to what the market actually prefers.
+0:11: The revenue function is presented here.
+0:14: Let's break this down step by step.
+0:16: F1, T, and F2T are the feature levels you choose in round T.
+0:21: F1 and F2 are the true ideal feature levels in the market, but these are unknown to you.
+0:28: CapM is the total market size, the maximum revenue you could earn if your features perfectly matched the market.
+0:36: Alpha equals 1 is the market sensitivity parameter.
+0:39: How quickly your demand falls if your features are off from ideal values.
+0:44: What does this mean intuitively?
+0:46: The expression inside the exponential measures how far your chosen features are from the ideal values.
+0:52: If your feature choices are very close to the ideal values, then the squared differences are small and therefore demand is high.
+1:00: If your choices are far away, then the squared differences are large and therefore demand drops quickly.
+1:06: The exponential term determines the percentage of the total market you capture.
+1:11: So revenue equals market size times demand percentage.
+1:16: Let's see some examples.
+1:18: Let's assume ideal feature one value 50.
+1:22: Ideal feature to value 70.
+1:25: Market size M equals 10.
+1:28: For the first example, features are slightly off.
+1:32: Suppose you launch with the chosen values of F1 equals 49 and F2 equals 71.
+1:39: Distance from ideal for both features are just one.
+1:42: Therefore, the total distance is 2, and the market share is about 13.53%. So you capture only about 13.53% of the market and your total revenue based on the formula is 1.353.
+1:58: For the second example, features are very close to the ideal values.
+2:03: You launch with the chosen values of F1 equals 49.8 and F2 equals 70.2.
+2:10: In this case, the distance from the ideal for each feature is 0.04, and the total distance equals 0.08.
+2:20: Therefore, the market share is about 92.31%, and your revenue is 9.23.
+2:27: Launch cost and profit.
+2:29: Each time you decide to launch your product, there is a fixed launch cost.
+2:34: If your revenue is greater than the launch cost, you earn a profit and gain tokens.
+2:39: If your revenue is less than the launch cost, you incur a loss and lose tokens for launching.
+2:44: This means launching is not automatically beneficial.
+2:48: You should only launch when your chosen feature levels are close enough to the true ideal values so that expected revenue exceeds the launch cost.
+2:56: In other words, launching too early before learning enough about the market can reduce your total tokens.
+3:03: Launching too late, you would lose the opportunity of gaining profit from launching when you have gained enough information.
+3:09: Strategic timing and accurate estimation are critical to long-term success.
+3:15: Every decision has a cost.
+3:17: Each advisory signal you purchase costs tokens.
+3:20: Every period, whether you act or not, you must pay a fixed operating cost.
+3:25: Key takeaways.
+3:26: The closer your featured choices are to the true market preferences, the higher your market share, the higher your revenue.
+3:33: Your challenge in this experiment is to learn those ideal values using advisory services and market feedback while managing your resources carefully.

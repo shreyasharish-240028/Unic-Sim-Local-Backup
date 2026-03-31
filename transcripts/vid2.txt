@@ -1,0 +1,29 @@
+0:00: You are the founder of your company.
+0:02: You don't know the exact correct numbers for your product's features, but you begin with an initial assessment, a probability distribution.
+0:10: This means you only have a probabilistic guess, not the correct exact number.
+0:14: Choosing the correct number for the features is hard because the exact market preferences remain hidden.
+0:20: If your values are misaligned with the market, you capture less of the market share and lose profit.
+0:26: That's why you may need some help.
+0:28: A business incubator can provide advisory signals to guide you closer to the correct market preferences.
+0:34: By learning from those signals, you can launch a better product that better fits what customers want and as a result earn more profit.
+0:42: At the start of the experiment, you begin with an initial belief about the ideal feature level in the market.
+0:48: This belief consists of two components, a mean, which represents your best current guess of the true value, and a standard deviation, which represents your uncertainty about that guess.
+1:00: You can think of your belief as a range defined by mean plus or-3 sigma, which forms a wide confidence interval that is very likely to contain the true ideal value.
+1:11: What is a normal distribution?
+1:13: A normal distribution, also called a bell curve, is a way to describe uncertainty.
+1:19: Most values are close to the ideal value, also known as the mean, and fewer are farther away.
+1:25: In our experiment, the ideal value represents the actual best feature level in the market.
+1:32: Each advisory signal you receive is a random draw from this distribution.
+1:36: That means some signals will be very close to the correct value and some will be a bit off, just like in the real world where advice or data can be noisy.
+1:46: Here's an example.
+1:48: Let's imagine the ideal market value, or mean, is 50, and the uncertainty, also known as standard deviation, is 2.
+1:56: Most of the advisory signals will fall near 50, for example, 49, while fewer will be far away, such as 46 or 54.
+2:06: Let's see another example.
+2:08: If you get an advisory signal as X equals 53, the further numbers from 53 have lower probability of being the ideal value.
+2:17: But again, there is a low chance that the received signal is a bit far from the ideal value.
+2:22: So if the standard deviation, also known as sigma, is 2, then there's about a 68% chance the ideal value lies within plus or minus 1 sigma of x, which is 51 to 55, about 95% chance within plus or minus 2 sigma, which is 49 to 57, and about 99.7% chance within plus or minus 3 sigma, which is 47 to 59.
+2:49: As you receive more advisory signals over multiple rounds, you update this belief.
+2:54: Your mean gradually shifts closer to the true value, and your uncertainty or standard deviation decreases as you gain more information.
+3:03: This process reflects learning.
+3:05: Over time, your estimates become more precise, your confidence intervals become narrower, and your decisions improve.
+3:13: This mirrors how real entrepreneurs learn in uncertain markets by starting with imperfect information, gathering feedback and refining their understanding through experience.
