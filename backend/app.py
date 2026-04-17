@@ -23,10 +23,9 @@ db.init_app(app)
 CORS(app, resources={
     r"/*": {
         "origins": [
-            "http://localhost:3000",
-            "http://127.0.0.1:3000",
+            # "http://localhost:3000",
+            # "http://127.0.0.1:3000",
             "https://unicsim.unicgate.org",
-            "https://unic-nux7a31mv-unicgates-projects.vercel.app"
         ],
         "methods": ["GET", "POST", "DELETE", "OPTIONS"],
         "allow_headers": ["Content-Type", "Authorization", "Accept"],
