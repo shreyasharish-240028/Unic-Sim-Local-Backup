@@ -29,9 +29,6 @@ export default function ExperimentPage() {
   const [hint, setHint] = useState<string | null>(null);
   const router = useRouter();
 
-  // NEW CHANGE: derive max allowed signals from subscription
-  const maxSignals = status?.active_subscription?.signals_per_round ?? 1;
-
   // Get persisted state from localStorage
   const getPersistedState = () => {
     if (typeof window === 'undefined') return { round: 1, stage: 'signal-selection' as const };
@@ -54,14 +51,13 @@ export default function ExperimentPage() {
   const [selectedSignals, setSelectedSignals] = useState<{ [market: string]: Set<string> }>(
     () => Object.fromEntries(markets.map(m => [m, new Set()]))
   );
-
   const [signalPrices] = useState<{ [market: string]: { [signal: string]: number } }>(
     () => Object.fromEntries(markets.map(m => [m, Object.fromEntries(signals.map(s => [s, 1]))]))
   );
-
   const [signalSelectionComplete, setSignalSelectionComplete] = useState(() => {
     return getPersistedState().stage === 'product-launch';
   });
+  
 
   // Fetch signal history
   const fetchSignalHistory = useCallback(async () => {
@@ -76,22 +72,26 @@ export default function ExperimentPage() {
     }
   }, []);
 
+  // Fetch signal history when component mounts
   useEffect(() => {
     fetchSignalHistory();
   }, [fetchSignalHistory]);
 
+  // Persist stage changes to localStorage
   useEffect(() => {
     if (typeof window !== 'undefined') {
       localStorage.setItem('experiment-current-stage', stage);
     }
   }, [stage]);
 
+  // Persist round changes to localStorage
   useEffect(() => {
     if (status && typeof window !== 'undefined') {
       localStorage.setItem('experiment-current-round', status.round.toString());
     }
   }, [status]);
 
+  // Check completion status on mount
   useEffect(() => {
     const checkCompletion = async () => {
       try {
@@ -100,6 +100,7 @@ export default function ExperimentPage() {
         });
         
         if (response.data.completed) {
+          // Clear localStorage when simulation is completed
           if (typeof window !== 'undefined') {
             localStorage.removeItem('experiment-current-round');
             localStorage.removeItem('experiment-current-stage');
@@ -114,6 +115,7 @@ export default function ExperimentPage() {
     checkCompletion();
   }, [router, status]);
 
+  // Initial fetch on mount with persisted round
   useEffect(() => {
     const persistedState = getPersistedState();
     axios
@@ -122,53 +124,50 @@ export default function ExperimentPage() {
         setStatus(res.data);
         setHasLaunched(!!res.data.launch);
         setFeedbackMessage(undefined);
+        
+        
       })
       .catch((err) => {
         console.error("Initial status error:", err);
+        // If the persisted round doesn't exist, fall back to round 1
+        if (err.response?.status === 404) {
+          axios
+            .get(`${serverUrl}/experiment/status?round=1`, { withCredentials: true })
+            .then((res) => {
+              setStatus(res.data);
+              setHasLaunched(!!res.data.launch);
+              setFeedbackMessage(undefined);
+              
+              
+            })
+            .catch((fallbackErr) => console.error("Fallback status error:", fallbackErr));
+        }
       });
   }, []);
 
-  // UPDATED: now enforces maxSignals
   const handleSignalToggle = (market: string, signal: string) => {
     setSelectedSignals(prev => {
       const newSelected = { ...prev };
       const set = new Set(newSelected[market]);
-
       if (set.has(signal)) {
         set.delete(signal);
       } else {
-        // NEW CHANGE: restrict selection
-        if (set.size >= maxSignals) {
-          setFeedbackMessage(`You can only select ${maxSignals} signal(s)`);
-          return prev;
-        }
         set.add(signal);
       }
-
       newSelected[market] = set;
       return newSelected;
     });
   };
 
-  // UPDATED: validation added before confirming
+
   const handleConfirmSignals = async () => {
     if (!status) return;
-
-    // NEW CHANGE: enforce exact selection count
-    const selectedCount = Object.values(selectedSignals)
-      .reduce((sum, set) => sum + set.size, 0);
-
-    if (selectedCount !== maxSignals) {
-      setFeedbackMessage(`Please select exactly ${maxSignals} signal(s)`);
-      return;
-    }
-
     const newSignals: SignalHistoryItem[] = [];
     
     for (const market of markets) {
       for (const signal of selectedSignals[market] || []) {
         try {
-          const response = await axios.post(
+            const response = await axios.post(
             `${serverUrl}/experiment/buy-signal`,
             {
               round: status.round,
@@ -178,47 +177,173 @@ export default function ExperimentPage() {
             },
             { withCredentials: true }
           );
-
+          const data = response.data;
+          
           newSignals.push({
             round: status.round,
             market,
             signal_type: signal,
-            signal_value: response.data.signal_value
+            signal_value: data.signal_value
           });
-
-        } catch (error) {
-          console.error('Signal purchase error:', error);
+        } catch (error: unknown) {
+          const errorMessage = error instanceof Error ? error.message : "Failed to buy signal.";
+          console.error('Signal purchase error:', errorMessage);
         }
       }
     }
-
+    
+    // Update signal history with new signals
     setSignalHistory(prev => [...prev, ...newSignals]);
-
+    
     setStage('product-launch');
     setSignalSelectionComplete(true);
-
+    
+    // Persist the stage change
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('experiment-current-stage', 'product-launch');
+    }
+    
+    
     await fetchStatus();
   };
 
   const handleSkipSignals = () => {
     setStage('product-launch');
     setSignalSelectionComplete(true);
+    
+    // Persist the stage change
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('experiment-current-stage', 'product-launch');
+    }
   };
+
+
+  async function onLaunch(market: string, price: number, quality: number) {
+    if (!status) return;
+    try {
+      const requestData = { round: status.round, market, price, quality };
+      const response = await axios.post(`${serverUrl}/experiment/launch-product`, requestData, { withCredentials: true });
+      setFeedbackMessage(response.data.message || "Product launched successfully!");
+      setHasLaunched(true);
+      const refreshed = await axios.get(`${serverUrl}/experiment/status?round=${status.round}`, { withCredentials: true });
+      setStatus(refreshed.data);
+    } catch (error: unknown) {
+      let errorMessage = "Launch failed.";
+      if (axios.isAxiosError(error) && error.response?.data?.error) {
+        const backendError = error.response.data.error;
+        if (backendError.includes("Insufficient tokens")) {
+          const required = error.response.data.required || 0;
+          const available = error.response.data.available || 0;
+          errorMessage = `Insufficient tokens. You need ${required} tokens but only have ${available.toFixed(2)} tokens remaining. Launching requires 4 tokens.`;
+        } else if (backendError.includes("already launched")) {
+          errorMessage = "You have already launched a product in this round.";
+        } else if (backendError.includes("required fields")) {
+          errorMessage = "Please fill in all required fields for the launch.";
+        } else {
+          errorMessage = backendError;
+        }
+      } else if (error instanceof Error) {
+        errorMessage = error.message;
+      }
+      setFeedbackMessage(errorMessage);
+    }
+  }
+
+  async function onLaunchWithResponse(market: string, price: number, quality: number) {
+    if (!status) return { revenue: 0 };
+    try {
+      const requestData = { round: status.round, market, price, quality };
+      const response = await axios.post(`${serverUrl}/experiment/launch-product`, requestData, { withCredentials: true });
+      setFeedbackMessage(response.data.message || "Product launched successfully!");
+      setHasLaunched(true);
+      const refreshed = await axios.get(`${serverUrl}/experiment/status?round=${status.round}`, { withCredentials: true });
+      setStatus(refreshed.data);
+      return { revenue: response.data.revenue ?? response.data.total_revenue ?? 0 };
+    } catch (error: unknown) {
+      let errorMessage = "Launch failed.";
+      if (axios.isAxiosError(error) && error.response?.data?.error) {
+        const backendError = error.response.data.error;
+        if (backendError.includes("Insufficient tokens")) {
+          const required = error.response.data.required || 0;
+          const available = error.response.data.available || 0;
+          errorMessage = `Insufficient tokens. You need ${required} tokens but only have ${available.toFixed(2)} tokens remaining.`;
+        } else if (backendError.includes("already launched")) {
+          errorMessage = "You have already launched a product in this round.";
+        } else if (backendError.includes("required fields")) {
+          errorMessage = "Please fill in all required fields for the launch.";
+        } else {
+          errorMessage = backendError;
+        }
+      } else if (error instanceof Error) {
+        errorMessage = error.message;
+      }
+      setFeedbackMessage(errorMessage);
+      return { revenue: 0 };
+    }
+  }
+
+  async function onNextRound() {
+    if (!status || status.round >= status.total_rounds) return;
+    
+    try {
+      // Call the advance-round endpoint to deduct 1 token
+      const response = await axios.post(
+        `${serverUrl}/experiment/advance-round`,
+        { current_round: status.round },
+        { withCredentials: true }
+      );
+
+      // Fetch the updated status to get the new history
+      const refreshed = await axios.get(`${serverUrl}/experiment/status?round=${response.data.new_round}`, {
+        withCredentials: true,
+      });
+      setStatus(refreshed.data);
+      
+      // Reset UI state
+      setFeedbackMessage(undefined);
+      setHasLaunched(false);
+      setLaunchOrSkipClicked(false);
+      setHint(null);
+      setPrice("");
+      setQuality("");
+      setSelectedMarket("Market 1");
+      setStage('signal-selection');
+      setSelectedSignals(Object.fromEntries(markets.map(m => [m, new Set()])));
+      setSignalSelectionComplete(false);
+      
+      // Persist the new round and stage
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('experiment-current-round', response.data.new_round.toString());
+        localStorage.setItem('experiment-current-stage', 'signal-selection');
+      }
+    } catch (error: unknown) {
+      console.error("Error advancing to next round:", error);
+      let errorMessage = "Failed to advance to next round.";
+      
+      if (axios.isAxiosError(error) && error.response?.data?.error) {
+        errorMessage = error.response.data.error;
+      }
+      
+      setFeedbackMessage(errorMessage);
+    }
+  }
 
   const fetchStatus = useCallback(async () => {
     try {
+      // Use the current status round if available, otherwise use persisted round
       const currentRound = status?.round || getPersistedState().round;
       const response = await axios.get(`${serverUrl}/experiment/status?round=${currentRound}`, { withCredentials: true });
       setStatus(response.data);
       setHasLaunched(!!response.data.launch);
       setFeedbackMessage(undefined);
-    } catch (error) {
+    } catch (error: unknown) {
       console.error("Error fetching experiment status:", error);
     }
   }, [status?.round]);
 
   if (!status) return <div className="p-4">Loading...</div>;
 
+  // If signal selection is not complete, show only the signal selection page
   if (!signalSelectionComplete) {
     return (
       <div className="flex flex-col min-h-screen">
@@ -242,11 +367,13 @@ export default function ExperimentPage() {
               activeSubscription={status.active_subscription}
             />
           </div>
-          <ExperimentSignalSelectionAccordion />
+            <ExperimentSignalSelectionAccordion />
         </main>
       </div>
     );
   }
+
+
 
   return (
     <div className="flex flex-col min-h-screen">
@@ -259,30 +386,35 @@ export default function ExperimentPage() {
             setQuality={setQuality}
             selectedMarket={selectedMarket}
             setSelectedMarket={setSelectedMarket}
-            onLaunch={() => {}}
+            onLaunch={onLaunch}
             hasLaunched={hasLaunched}
             feedbackMessage={feedbackMessage}
             tokensRemaining={status.tokens_remaining}
             disabled={stage !== 'product-launch'}
-            totalRevenue={0}
+            totalRevenue={status.history.filter(h => h.action_type === 'product_launch' && typeof h.revenue === 'number').reduce((sum, h) => sum + (h.revenue || 0), 0)}
             actionsTaken={formatHistoryForDisplay(status.history as HistoryItem[])}
             setLaunchOrSkipClicked={setLaunchOrSkipClicked}
             currentRound={status.round}
-            onLaunchWithResponse={() => Promise.resolve({ revenue: 0 })}
+            onLaunchWithResponse={onLaunchWithResponse}
           />
         </div>
         <div className="flex-1">
           <RightPanel
+            key={`signal-history-${signalHistory.length}-${JSON.stringify(signalHistory)}`}
             userId={status.user_id}
             tokensRemaining={status.tokens_remaining}
             subscriptionTokens={status.subscription_tokens}
             currentRound={status.round}
             totalRounds={status.total_rounds}
-            signals={signalHistory}
-            onNextRound={() => {}}
+            signals={signalHistory.map(item => ({
+              signal_type: item.signal_type,
+              market: item.market,
+              signal_value: item.signal_value
+            }))}
+            onNextRound={onNextRound}
             canProceed={launchOrSkipClicked}
             disabled={stage !== 'product-launch'}
-            totalRevenue={0}
+            totalRevenue={status.history.filter(h => h.action_type === 'product_launch' && typeof h.revenue === 'number').reduce((sum, h) => sum + (h.revenue || 0), 0)}
             summaryRoute="/experiment-summary"
             launchOrSkipClicked={launchOrSkipClicked}
             planType={status.plan_type}
@@ -293,4 +425,4 @@ export default function ExperimentPage() {
       </main>
     </div>
   );
-}
+} 

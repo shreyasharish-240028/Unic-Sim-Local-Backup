@@ -103,13 +103,6 @@ def buy_signal():
         user_id=user_id,
         round=round_num
     ).count()
-    # NEW CHANGE: enforce max signals per round for subscription users
-    if plan_type == PLAN_TYPE_SUB:
-       active = _get_active_subscription(user_id, round_num)
-       if active and signals_this_round >= active.signals_per_round:
-         return jsonify({
-            "error": f"You can only select {active.signals_per_round} signal(s) per round."
-        }), 400
 
     tokens_remaining = calculate_remaining_tokens(user_id)
     cost = 1.0
