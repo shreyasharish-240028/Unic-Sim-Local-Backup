@@ -3,7 +3,7 @@
 import { useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Video from "next-video";
-import vid1 from "@/videos/vid2.mp4";
+import vid1 from "@/videos/vid1.mp4";
 
 export default function VidQuiz() {
   const router = useRouter();
