@@ -78,12 +78,12 @@ export default function ExperimentIntroPage() {
       <div className="w-full flex flex-col items-center pt-50">
         <div className="text-center space-y-8 max-w-4xl">
           <h1 className="flex flex-col items-center justify-center">
-            <span className="bg-black text-white px-4 py-2 rounded text-4xl md:text-5xl font-extrabold dark:bg-white dark:text-black">Entrepreneurial Task</span>
+            <span className="bg-black text-white px-4 py-2 rounded text-4xl md:text-5xl font-extrabold dark:bg-white dark:text-black">The Main Task</span>
           </h1>
           
           <div className="space-y-6 text-xl text-gray-700 dark:text-gray-300">
             <p className="text-xl font-medium">
-              You are about to begin the main entrepreneurial task.
+              You are about to begin the main task.
             </p>
             
             <div className="space-y-3 text-left max-w-2xl mx-auto">

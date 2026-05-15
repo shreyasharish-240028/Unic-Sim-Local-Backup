@@ -17,16 +17,16 @@ export default function SelectableTable() {
   const router = useRouter();
 
   const options = [
-    ['10% of $2.00, 90% of $1.60', '10% of $3.85, 90% of $0.10'],
-    ['20% of $2.00, 80% of $1.60', '20% of $3.85, 80% of $0.10'],
-    ['30% of $2.00, 70% of $1.60', '30% of $3.85, 70% of $0.10'],
-    ['40% of $2.00, 60% of $1.60', '40% of $3.85, 60% of $0.10'],
-    ['50% of $2.00, 50% of $1.60', '50% of $3.85, 50% of $0.10'],
-    ['60% of $2.00, 40% of $1.60', '60% of $3.85, 40% of $0.10'],
-    ['70% of $2.00, 30% of $1.60', '70% of $3.85, 30% of $0.10'],
-    ['80% of $2.00, 20% of $1.60', '80% of $3.85, 20% of $0.10'],
-    ['90% of $2.00, 10% of $1.60', '90% of $3.85, 10% of $0.10'],
-    ['100% of $2.00', '100% of $3.85'],
+    ['10% to win $2.00, 90% to win $1.60', '10% to win $3.85, 90% to win $0.10'],
+    ['20% to win $2.00, 80% to win $1.60', '20% to win $3.85, 80% to win $0.10'],
+    ['30% to win $2.00, 70% to win $1.60', '30% to win $3.85, 70% to win $0.10'],
+    ['40% to win $2.00, 60% to win $1.60', '40% to win $3.85, 60% to win $0.10'],
+    ['50% to win $2.00, 50% to win $1.60', '50% to win $3.85, 50% to win $0.10'],
+    ['60% to win $2.00, 40% to win $1.60', '60% to win $3.85, 40% to win $0.10'],
+    ['70% to win $2.00, 30% to win $1.60', '70% to win $3.85, 30% to win $0.10'],
+    ['80% to win $2.00, 20% to win $1.60', '80% to win $3.85, 20% to win $0.10'],
+    ['90% to win $2.00, 10% to win $1.60', '90% to win $3.85, 10% to win $0.10'],
+    ['100% to win $2.00', '100% to win $3.85'],
   ];
 
   const handleCellClick = (rowIndex: number, column: 'A' | 'B') => {

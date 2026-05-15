@@ -236,7 +236,7 @@ export default function LeftPanel({
                         ? (selectedSignalCostMap[key] === 0 ? 'Covered' : `$${(selectedSignalCostMap[key] ?? 1).toFixed(2)}`)
                         : (isExperiment && isSub && activeSubscription && selectionOrder.length < coveredSlots)
                           ? 'Covered'
-                          : (isExperiment ? `$1.00` : (isSub ? (selectionOrder.length < subscriptionTokens ? `$1.00` : 'N/A') : `$${(1 + 0.4 * selectionOrder.length).toFixed(2)}`))}
+                          : (isExperiment ? `` : (isSub ? (selectionOrder.length < subscriptionTokens ? `` : 'N/A') : `$${(1 + 0.4 * selectionOrder.length).toFixed(2)}`))}
                     </span>
                   </div>
                 </button>

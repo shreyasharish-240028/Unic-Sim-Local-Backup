@@ -11,10 +11,10 @@ export const questionBank = {
   },
   //vid2-q1
     "vid2-q1": {
-    question: "What is true about the two markets (Market A and Market B)?",
+    question: "What is true about the market?",
     options: [
       { value: "a", label: "They have identical preferences for price and quality" },
-      { value: "b", label: "You know their preferneces at the start" },
+      { value: "b", label: "You know their preferences at the start" },
       { value: "c", label: "You must learn their preferences over time" },
       { value: "d", label: "Both markets are always profitable" },
     ],
