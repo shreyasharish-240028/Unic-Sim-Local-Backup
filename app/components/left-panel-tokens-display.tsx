@@ -28,6 +28,11 @@ export default function LeftPanelTokensDisplay({
     ? activeSubscription.signals_per_round - activeSubscription.signals_used_this_round
     : 0;
 
+
+  const displayedRemainingRounds = activeSubscription
+    ? Math.max(0, activeSubscription.remaining_rounds - (coveredSlots === 0 ? 1 : 0))
+    : 0;
+
   return (
     <div className="bg-gray-100 dark:bg-gray-800 mt-12 rounded-lg p-4 space-y-2">
       <div className="flex justify-between items-center">
@@ -45,12 +50,14 @@ export default function LeftPanelTokensDisplay({
           </div>
           <div className="flex justify-between items-center">
             <span className="text-gray-700 dark:text-gray-300 text-sm">Remaining rounds:</span>
-            <span className="font-semibold text-black dark:text-white">{activeSubscription.remaining_rounds}</span>
+            <span className="font-semibold text-black dark:text-white">{displayedRemainingRounds}</span>
           </div>
-          <div className="flex justify-between items-center">
-            <span className="text-gray-700 dark:text-gray-300 text-sm">Slots this round:</span>
-            <span className="font-semibold text-black dark:text-white">{Math.max(0, coveredSlots)}</span>
-          </div>
+          {activeSubscription.signals_per_round !== 2 && (
+            <div className="flex justify-between items-center">
+              <span className="text-gray-700 dark:text-gray-300 text-sm">Slots this round:</span>
+              <span className="font-semibold text-black dark:text-white">{activeSubscription.signals_per_round}</span>
+            </div>
+          )}
         </div>
       )}
     </div>
