@@ -191,7 +191,7 @@ export default function ExperimentPage() {
         }
       }
     }
-    
+
     // Update signal history with new signals
     setSignalHistory(prev => [...prev, ...newSignals]);
     
@@ -205,6 +205,41 @@ export default function ExperimentPage() {
     
     
     await fetchStatus();
+  };
+
+  const handleAutoBuySignals = async () => {
+    if (!status) return;
+    const newSignals: SignalHistoryItem[] = [];
+
+    for (const market of markets) {
+      for (const signal of signals) {
+        try {
+          const response = await axios.post(
+            `${serverUrl}/experiment/buy-signal`,
+            {
+              round: status.round,
+              market,
+              signal_type: signal,
+              plan_type: status.plan_type,
+            },
+            { withCredentials: true }
+          );
+          const data = response.data;
+
+          newSignals.push({
+            round: status.round,
+            market,
+            signal_type: signal,
+            signal_value: data.signal_value,
+          });
+        } catch (error) {
+          console.error('Auto signal purchase error:', error);
+        }
+      }
+    }
+
+    setSignalHistory(prev => [...prev, ...newSignals]);
+    await fetchStatus(); // refresh tokens_remaining / active_subscription.signals_used_this_round
   };
 
   const handleSkipSignals = () => {
@@ -356,6 +391,7 @@ export default function ExperimentPage() {
               selectedSignals={selectedSignals}
               signalPrices={signalPrices}
               onConfirmSignals={handleConfirmSignals}
+              onAutoBuySignals={handleAutoBuySignals}
               onSkipSignals={handleSkipSignals}
               disabled={false}
               hint={hint}
@@ -425,4 +461,4 @@ export default function ExperimentPage() {
       </main>
     </div>
   );
-} 
+}
