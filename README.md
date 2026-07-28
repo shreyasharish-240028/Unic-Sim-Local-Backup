@@ -1,36 +1,242 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# UnicSim Setup Guide
 
-## Getting Started
+## Prerequisites
 
-First, run the development server:
+- macOS
+- Node.js
+- Python 3
+
+---
+
+# 1. PostgreSQL Setup
+
+## Install Homebrew
+
+https://brew.sh/
+
+## Install PostgreSQL
+
+```bash
+brew install postgresql
+```
+
+## Verify Installation
+
+```bash
+pg_config --version
+```
+
+Expected output:
+
+```text
+PostgreSQL 18.4 (Homebrew)
+```
+
+## Start PostgreSQL
+
+```bash
+brew services start postgresql
+```
+
+## Connect to PostgreSQL
+
+```bash
+psql postgres
+```
+
+## Create a User
+
+Replace `<username>` and `<password>` with your own credentials.
+
+```sql
+CREATE USER <username> WITH PASSWORD '<password>';
+```
+
+Verify the user was created:
+
+```sql
+\du
+```
+
+## Create the Database
+
+```sql
+CREATE DATABASE simulationdb OWNER <username>;
+```
+
+Verify the database was created:
+
+```sql
+\l
+```
+
+Exit PostgreSQL:
+
+```sql
+\q
+```
+
+## Test the Connection
+
+```bash
+psql -h localhost -U <username> -d simulationdb
+```
+
+---
+
+# 2. Frontend Setup
+
+Navigate to the folder containing `package.json`.
+
+## Create `.env.local`
+
+Create a file named `.env.local` with the URL:
+
+```env
+NEXT_PUBLIC_SERVER_URL=http://localhost:5002/api
+```
+
+> **Note:** Restart the Next.js server whenever `.env.local` is modified.
+
+## Install Dependencies
+
+```bash
+npm install
+```
+
+---
+
+# 3. Backend Setup
+
+Navigate to the `backend` folder.
+
+## Create `.env`
+
+Create a `.env` file with the following contents:
+
+```env
+WORDPRESS_SITE=https://unicgate.org
+
+JWT_SECRET_KEY=UDx3JP4JqtZpZDcQSbHVqrpRJwP]^sRG+]qk#%JD_6[S$
+
+JWT_ALGORITHM=HS256
+
+DATABASE_URL=postgresql://<username>:<password>@localhost:5432/simulationdb
+```
+
+Replace:
+
+- `<username>` with your PostgreSQL username
+- `<password>` with your PostgreSQL password
+
+## Create a Virtual Environment
+
+```bash
+python3 -m venv .venv
+```
+
+## Activate the Virtual Environment
+
+```bash
+source .venv/bin/activate
+```
+
+## Install Dependencies
+
+```bash
+pip install -r requirements.txt
+```
+
+## Create the Database Tables
+
+```bash
+python3 create_tables.py
+```
+
+---
+
+# 4. Running the Application
+
+## Start the Backend
+
+```bash
+python3 app.py
+```
+
+Expected output:
+
+```text
+Running on http://localhost:5002
+```
+
+## Start the Frontend
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The application will be available at:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```text
+http://localhost:3000
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+---
 
-## Learn More
+# Troubleshooting
 
-To learn more about Next.js, take a look at the following resources:
+## PostgreSQL is not running
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Check the service status:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```bash
+brew services list
+```
 
-## Deploy on Vercel
+Start PostgreSQL:
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```bash
+brew services start postgresql
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+---
+
+## Verify Database Connection
+
+```bash
+psql -h localhost -U <username> -d simulationdb
+```
+
+---
+
+## Backend Cannot Connect to PostgreSQL
+
+Verify that your backend `.env` contains the correct connection string:
+
+```env
+DATABASE_URL=postgresql://<username>:<password>@localhost:5432/simulationdb
+```
+
+---
+
+## Frontend Requests `/undefined/...`
+
+Make sure `.env.local` exists in the frontend root and contains:
+
+```env
+NEXT_PUBLIC_SERVER_URL=http://localhost:5002/api
+```
+
+After editing `.env.local`, restart the Next.js development server.
+
+---
+
+## Installing Additional Python Packages
+
+If `pip install -r requirements.txt` fails because a package is missing, install it with:
+
+```bash
+pip install <package_name>
+```
+
+Then update `requirements.txt` so future developers do not need to install it manually.
