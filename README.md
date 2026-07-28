@@ -5,7 +5,6 @@
 - macOS
 - Node.js
 - Python 3
-
 ---
 
 # 1. PostgreSQL Setup
