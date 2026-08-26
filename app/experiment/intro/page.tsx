@@ -121,7 +121,7 @@ export default function ExperimentIntroPage() {
                 disabled={isRestarting}
                 className="px-6 py-3 bg-black dark:bg-red-600 text-white dark:text-white rounded-lg hover:bg-gray-800 dark:hover:bg-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {isRestarting ? "Starting..." : "Start / Restart Experiment"}
+                {isRestarting ? "Starting..." : "Start Experiment"}
               </button>
             </div>
             {isRestarting && (

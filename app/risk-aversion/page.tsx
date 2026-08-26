@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import axios from 'axios';
-import MusicInterlude from '../components/music-interlude';
 import { useRouter } from 'next/navigation';
 import { Button } from "@/components/ui/button";
 import RequireAuth from '../components/require-auth';
@@ -13,7 +12,6 @@ export default function SelectableTable() {
   const [selectedCells, setSelectedCells] = useState<(string | null)[]>(Array(10).fill(null));
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
-  const [showInterlude, setShowInterlude] = useState(false);
   const router = useRouter();
 
   const options = [
@@ -49,7 +47,7 @@ export default function SelectableTable() {
         { selections: selectedCells },
         { withCredentials: true },
       );
-      setShowInterlude(true);
+      router.push('/crt-intro');
     } catch (error) {
       console.error(error);
       alert('Error submitting data.');
@@ -59,15 +57,6 @@ export default function SelectableTable() {
   };
 
   const allSelected = selectedCells.every((val) => val !== null);
-
-  if (showInterlude) {
-    return (
-      <MusicInterlude
-        audioSrc="/music/interlude.mp3"
-        onContinue={() => router.push('/crt-intro')}
-      />
-    );
-  }
 
   return (
     <RequireAuth>

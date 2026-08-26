@@ -4,7 +4,6 @@ import { useState, useEffect, useRef } from "react";
 import axios from "axios";
 import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
-import MusicInterlude from "../components/music-interlude";
 import RequireAuth from "../components/require-auth";
 
 const serverUrl = process.env.NEXT_PUBLIC_SERVER_URL || "http://157.173.204.144:5001/api";
@@ -16,7 +15,6 @@ function CRTContent() {
   const [userAnswers, setUserAnswers] = useState<string[]>([]);
   const [quizCompleted, setQuizCompleted] = useState<boolean | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [showInterlude, setShowInterlude] = useState(false);
   const router = useRouter();
   const hasLoaded = useRef(false);
 
@@ -93,7 +91,7 @@ function CRTContent() {
 
       localStorage.removeItem("crt_userAnswers");
       localStorage.removeItem("crt_currentQuestion");
-      setShowInterlude(true);
+      router.push('/oct-intro');
 
     } catch (error) {
       console.error("Error submitting quiz:", error);
@@ -102,15 +100,6 @@ function CRTContent() {
       setIsSubmitting(false);
     }
   };
-
-  if (showInterlude) {
-    return (
-      <MusicInterlude
-        audioSrc="/music/interlude.mp3"
-        onContinue={() => router.push('/oct-intro')}
-      />
-    );
-  }
 
   if (quizCompleted === null || questions.length === 0)
     return <p className="text-center mt-10 text-black dark:text-white">Loading...</p>;

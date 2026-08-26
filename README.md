@@ -79,7 +79,8 @@ Exit PostgreSQL:
 ## Test the Connection
 
 ```bash
-psql -h localhost -U <username> -d simulationdb
+
+
 ```
 
 ---

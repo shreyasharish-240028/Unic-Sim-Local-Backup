@@ -19,10 +19,5 @@ export async function GET(req: NextRequest) {
 
   const { question, options, correctAnswer} = questionBank[questionId as keyof typeof questionBank];
   
-  const shuffledOptions = shuffleArray(options);
-  const correctOption = options.find((opt) => opt.value === correctAnswer);
-  const newCorrectValue = shuffledOptions.find((opt) => opt.label === correctOption?.label)?.value;
-
-  return NextResponse.json({ question, options: shuffledOptions, correctAnswer: newCorrectValue,
-  });
+  return NextResponse.json({ question, options, correctAnswer });
 }

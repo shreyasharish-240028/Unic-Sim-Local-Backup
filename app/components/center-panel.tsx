@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import CenterPanelProductForm from "./center-panel-product-form";
 import CenterPanelActionsTaken from "./center-panel-actions-taken";
@@ -49,6 +49,12 @@ export default function CenterPanel({
   const [showFullHistory, setShowFullHistory] = useState(false);
   const [skipLaunchClicked, setSkipLaunchClicked] = useState(false);
 
+const [launchInitiated, setLaunchInitiated] = useState(false);
+
+  useEffect(() => {
+    setLaunchInitiated(false);
+  }, [currentRound]);
+
   const filteredActions =
     currentRound && !showFullHistory
       ? actionsTaken.filter((action) => {
@@ -83,7 +89,10 @@ export default function CenterPanel({
   const hasEnoughTokens = tokensRemaining >= 3;
   const canLaunch = validPrice && validQuality && !hasLaunched && hasEnoughTokens && !disabled && !skipLaunchClicked;
 
-  const handleLaunchClick = () => setShowConfirm(true);
+   const handleLaunchClick = () => {
+    setShowConfirm(true);
+    setLaunchInitiated(true);
+  };
 
   const handleSkipLaunch = () => {
     setSkipLaunchClicked(true);
@@ -161,7 +170,7 @@ export default function CenterPanel({
       {!hasLaunchedInCurrentRound && (
         <Button
           className="w-full font-semibold text-white transition-colors bg-black hover:bg-gray-700"
-          disabled={disabled}
+          disabled={disabled || launchInitiated || skipLaunchClicked}
           onClick={handleSkipLaunch}
         >
           Skip Launch
