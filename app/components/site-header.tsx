@@ -54,9 +54,6 @@ export function SiteHeader() {
                   <Link href="/video-quiz1" className="block w-ful px-2 py-1.5">Videos</Link>
                 </DropdownMenuItem>
                                 <DropdownMenuItem>
-                  <Link href="/sandbox" className="block w-ful px-2 py-1.5">Sandbox</Link>
-                </DropdownMenuItem>
-                                <DropdownMenuItem>
                   <Link href="/experiment/intro" className="block w-ful px-2 py-1.5">Experiment</Link>
                 </DropdownMenuItem>
               </DropdownMenuContent>

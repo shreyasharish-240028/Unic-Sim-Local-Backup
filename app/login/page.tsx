@@ -39,10 +39,22 @@ export default function Login() {
       );
       const msg = response.data.message || 'Login successful';
       setMessage(msg);
-      
+
       // Clear all localStorage data before redirecting
       clearAllLocalStorage();
-      
+
+      // If this user already has experiment progress, resume there instead of
+      // sending them back through survey/tests/videos from the start.
+      try {
+        const progress = await axios.get(`${serverUrl}/experiment/has-started`, { withCredentials: true });
+        if (progress.data.started) {
+          router.push('/experiment');
+          return;
+        }
+      } catch (progressError) {
+        console.error('Error checking experiment progress:', progressError);
+      }
+
       router.push('/survey');
     } catch (error: unknown) {
       console.error('Login error:', error);

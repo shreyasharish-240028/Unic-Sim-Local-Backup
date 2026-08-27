@@ -36,7 +36,7 @@ export default function VidQuiz() {
   };
 
   const handleNext = () => {
-    router.push("/video-quiz5");
+    router.push("/experiment/intro");
   };
 
   const handleReplay = () => {

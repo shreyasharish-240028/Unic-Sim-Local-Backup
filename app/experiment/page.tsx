@@ -44,9 +44,7 @@ export default function ExperimentPage() {
     };
   };
 
-  const [stage, setStage] = useState<'signal-selection' | 'product-launch'>(() => {
-    return getPersistedState().stage;
-  });
+  const [stage, setStage] = useState<'signal-selection' | 'product-launch'>('signal-selection');
   
   const [selectedSignals, setSelectedSignals] = useState<{ [market: string]: Set<string> }>(
     () => Object.fromEntries(markets.map(m => [m, new Set()]))
@@ -54,9 +52,7 @@ export default function ExperimentPage() {
   const [signalPrices] = useState<{ [market: string]: { [signal: string]: number } }>(
     () => Object.fromEntries(markets.map(m => [m, Object.fromEntries(signals.map(s => [s, 1]))]))
   );
-  const [signalSelectionComplete, setSignalSelectionComplete] = useState(() => {
-    return getPersistedState().stage === 'product-launch';
-  });
+  const [signalSelectionComplete, setSignalSelectionComplete] = useState(false);
   
 
   // Fetch signal history
@@ -115,34 +111,27 @@ export default function ExperimentPage() {
     checkCompletion();
   }, [router, status]);
 
-  // Initial fetch on mount with persisted round
+  // Initial fetch — let the backend determine the correct round from DB history,
+  // so a user who gets logged out mid-experiment resumes exactly where they left off.
   useEffect(() => {
-    const persistedState = getPersistedState();
     axios
-      .get(`${serverUrl}/experiment/status?round=${persistedState.round}`, { withCredentials: true })
+      .get(`${serverUrl}/experiment/status`, { withCredentials: true })
       .then((res) => {
         setStatus(res.data);
         setHasLaunched(!!res.data.launch);
         setFeedbackMessage(undefined);
-        
-        
-      })
-      .catch((err) => {
-        console.error("Initial status error:", err);
-        // If the persisted round doesn't exist, fall back to round 1
-        if (err.response?.status === 404) {
-          axios
-            .get(`${serverUrl}/experiment/status?round=1`, { withCredentials: true })
-            .then((res) => {
-              setStatus(res.data);
-              setHasLaunched(!!res.data.launch);
-              setFeedbackMessage(undefined);
-              
-              
-            })
-            .catch((fallbackErr) => console.error("Fallback status error:", fallbackErr));
+
+        const hasRoundActivity = (res.data.signals && res.data.signals.length > 0) || !!res.data.launch;
+        const resumedStage = hasRoundActivity ? 'product-launch' : 'signal-selection';
+        setStage(resumedStage);
+        setSignalSelectionComplete(resumedStage === 'product-launch');
+
+        if (typeof window !== 'undefined') {
+          localStorage.setItem('experiment-current-round', res.data.round.toString());
+          localStorage.setItem('experiment-current-stage', resumedStage);
         }
-      });
+      })
+      .catch((err) => console.error("Initial status error:", err));
   }, []);
 
   const handleSignalToggle = (market: string, signal: string) => {

@@ -1,22 +1,21 @@
 from flask import Flask, request, jsonify, make_response
 from flask_cors import CORS
-from auth_utils import token_required
 from dotenv import load_dotenv
+
+load_dotenv()
+
+from auth_utils import token_required
 from config import Config
 from extensions import db
 from models import Survey, RiskAversion, CognitiveReflection, OCTQuestion, OverConfidenceCT, QuizCompletion
 from flask import g
 import random
 from constants.lottery_table import lottery_table
-from routes.sandbox import sandbox_bp
 from routes.experiment import experiment_bp
-
-load_dotenv()
 
 app = Flask(__name__)
 app.config.from_object(Config)
 
-app.register_blueprint(sandbox_bp)
 app.register_blueprint(experiment_bp)
 
 db.init_app(app)
@@ -199,13 +198,13 @@ def submit_selections():
     selections = data.get('selections')
     user_id = g.user.get('user', {}).get('id')
 
-    existing_completion = QuizCompletion.query.filter_by(
-        user_id=user_id,
-        quiz_name='risk-aversion'
-    ).first()
+    # existing_completion = QuizCompletion.query.filter_by(
+    #     user_id=user_id,
+    #     quiz_name='risk-aversion'
+    # ).first()
 
-    if existing_completion:
-        return jsonify({"error": "You have already submitted this quiz."}), 409
+    # if existing_completion:
+    #     return jsonify({"error": "You have already submitted this quiz."}), 409
 
     if not selections or len(selections) != 10:
         return jsonify({"error": "Exactly 10 selections are required"}), 400
@@ -307,13 +306,13 @@ def submit_crt():
     if not data or 'answers' not in data:
         return jsonify({"error": "No CRT answers provided"}), 400
 
-    existing_completion = QuizCompletion.query.filter_by(
-        user_id=user_id,
-        quiz_name='crt'
-    ).first()
+    # existing_completion = QuizCompletion.query.filter_by(
+    #     user_id=user_id,
+    #     quiz_name='crt'
+    # ).first()
 
-    if existing_completion:
-        return jsonify({"error": "You have already submitted this quiz."}), 409
+    # if existing_completion:
+    #     return jsonify({"error": "You have already submitted this quiz."}), 409
 
     answers = [a.strip().lower() for a in data['answers']]
     correct_answers = ["5 cents", "5 minutes", "47 days"]
@@ -375,13 +374,13 @@ def submit_overconfidence_ct():
     if not data or 'answers' not in data:
         return jsonify({"error": "No responses provided"}), 400
 
-    existing_completion = QuizCompletion.query.filter_by(
-        user_id=user_id,
-        quiz_name='oct'
-    ).first()
+    # existing_completion = QuizCompletion.query.filter_by(
+    #     user_id=user_id,
+    #     quiz_name='oct'
+    # ).first()
 
-    if existing_completion:
-        return jsonify({"error": "You have already submitted this quiz."}), 409
+    # if existing_completion:
+    #     return jsonify({"error": "You have already submitted this quiz."}), 409
 
     answers = data['answers']
 

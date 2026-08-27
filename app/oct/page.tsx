@@ -42,7 +42,7 @@ function OCTContent() {
         setQuizCompleted(res.data.completed);
         // If quiz is already completed, redirect to next step
         if (res.data.completed) {
-          router.push('/video-quiz1');
+          router.push('/videos-intro');
         }
       })
       .catch((err) => {
@@ -140,7 +140,7 @@ function OCTContent() {
       localStorage.removeItem('oct_current_index');
       
       // Redirect to video-quiz1
-      router.push('/video-quiz1');
+      router.push('/videos-intro');
     } catch (err) {
       console.error('Submission failed:', err);
       alert('There was an error submitting your answers.');

@@ -98,16 +98,6 @@ export default function VidQuiz() {
             className="w-full rounded-xl"
           />
         </div>
-
-        {/* SKIP BUTTON REMOVE BEFORE FINAL DEPLOY */}
-        <div className="mt-6 flex justify-center">
-          <button
-            onClick={() => router.push("/sandbox")}
-            className="bg-teal-500 hover:bg-teal-900 dark:bg-slate-200 dark:hover:bg-slate-700 text-white dark:text-black font-semibold px-4 py-2 rounded shadow-md transition-colors"
-          >
-            Skip to Sandbox
-          </button>
-        </div>
       </div>
 
       {showQuestion && (

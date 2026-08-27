@@ -303,7 +303,10 @@ def experiment_status():
         # Find latest round with any activity for the user, else default to 1
         last_signal = db.session.query(db.func.max(ExperimentSignal.round)).filter_by(user_id=user_id).scalar()
         last_launch = db.session.query(db.func.max(ExperimentLaunch.round)).filter_by(user_id=user_id).scalar()
-        round_num = max(last_signal or 0, last_launch or 0, 1)
+        last_advance = db.session.query(db.func.max(ExperimentHistory.round)).filter_by(
+            user_id=user_id, action_type='round_advancement'
+        ).scalar()
+        round_num = max(last_signal or 0, last_launch or 0, last_advance or 0, 1)
 
     tokens_remaining = calculate_remaining_tokens(user_id)
     plan_type = int(user_id) % 2  # 0 = SUB, 1 = PPS
@@ -746,6 +749,17 @@ def check_experiment_completion():
     ).first()
     
     return jsonify({"completed": completion is not None}), 200 
+
+@experiment_bp.route("/api/experiment/has-started", methods=["GET"])
+@token_required
+def has_started_experiment():
+    """
+    Whether the user has any experiment activity at all — used to route a
+    re-logged-in user straight back into the experiment instead of survey/tests.
+    """
+    user_id = g.user.get('user', {}).get('id')
+    started = ExperimentHistory.query.filter_by(user_id=user_id).first() is not None
+    return jsonify({"started": started}), 200
 
 @experiment_bp.route("/api/experiment/advance-round", methods=["POST"])
 @token_required
