@@ -8,6 +8,16 @@
 
 ---
 
+## Recent Changes
+
+- Removed the music-interlude screens and the entire Sandbox feature
+- Trimmed the instructional video sequence to videos 1-4, added a `/videos-intro` page
+- Fixed a login bug where `JWT_SECRET_KEY`/`DATABASE_URL` silently fell back to defaults, causing 401s on every session check
+- Added Skip/Launch button state handling in the main experiment (each disables correctly after being clicked, resets each round)
+- Added mid-experiment resume: a user logged out during the main experiment now resumes at their correct round and stage instead of restarting from the survey
+
+---
+
 # 1. PostgreSQL Setup
 
 ## Install Homebrew
